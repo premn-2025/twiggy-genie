@@ -85,8 +85,12 @@ One turn, in order:
 2. Any other message cancels the waiting preview.
 3. Code reads the diet, allergies, budget and time in the message and saves them, before the model runs. A model that forgets "no peanuts" changes nothing.
 4. "Make it two" is done by code. A message with nothing to go on, such as "I'm hungry", gets one question.
-5. Otherwise the model searches and fills the cart through `/mcp`, like any other assistant, with at most six tool calls.
-6. If the cart changed, code runs `preview_order` and shows the card.
+5. "Show me some biryani" means the user wants to choose, so for that message the model does not get `add_to_cart`.
+6. Otherwise the model searches and fills the cart through `/mcp`, like any other assistant, with at most six tool calls.
+7. If the cart changed, code runs `preview_order` and shows the card.
+8. If the model says it changed the cart but no tool did, code replaces its words.
+
+The Add button on a dish card and the Review order button also go through `/api/chat`, but need no model. They run the same tools, checks and confirmation.
 
 **The model is never given `preview_order` or `place_order`, and never sees a confirmation id.** An order above the budget or ₹2,000 needs a second yes to the amount, which code asks for.
 
@@ -95,7 +99,12 @@ One turn, in order:
 ## Web app
 
 - `web/app/api/[...path]/route.ts` passes every call to the Python API. It keeps the login token in an `httpOnly` cookie, so page scripts cannot read it, and `SameSite=Lax` stops other sites from using it to post.
-- `web/app/page.tsx` holds the chat and applies events as they stream in. `lib/api.ts` has the types and the stream reader.
+- `web/lib/store.tsx` holds the shared state (chat, cart, limits, orders) and applies events as they stream in. `lib/api.ts` has the types and the stream reader.
+- `web/app/(app)/` has the pages behind login: Discover, chat, orders, preferences and settings. `components/AppShell.tsx` is the frame around them.
+- `web/components/` has one file for each part of the screen, such as `DishCard`, `SafetyReceipt`, `OrderReview`, `CartPanel` and `OrderTracker`. The styles are plain CSS in `web/app/styles/`.
+- Dish cards are drawn from the search tool's own result (the `results` event), never from the model's words.
+- When nothing fits the budget or time, the search returns the smallest change that would work. The limit is raised only if the user presses that option. Diet and allergies are never relaxed.
+- The order tracker asks the API for the status every 5 seconds.
 - `/approve/[id]` is where an outside assistant sends the user for the extra approval.
 - The API sends times in IST with their offset, and the pages always show IST, wherever the browser is.
 
@@ -133,3 +142,4 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | A fish allergy allows dishes marked veg instead of blocking every order. Sesame and mustard still block, because a veg dish can contain them |
 | 21 Dec 2026 | Genie's model does not get `preview_order` either. Code previews after every cart change, so the card cannot be forgotten |
 | 21 Dec 2026 | When search hides dishes, it names a dish and the reason. Before, a model told a user with a shellfish allergy that prawn dishes "aren't available" |
+| 21 Dec 2026 | "Show me" requests do not get the cart tool, and a claimed cart change that did not happen is replaced. In browser tests the model did both things wrong, and prompt wording alone did not stop it |

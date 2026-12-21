@@ -97,10 +97,10 @@ The API and MCP server are deployed. Genie and the web app work locally and are 
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | API done. Sign-up and login pages work locally. No page to edit the profile yet |
+| M1 Auth and profile | API done. Sign-up, login and food preferences pages work locally |
 | M2 Commerce API | Done |
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
-| M4 Genie agent | Works locally: streaming chat, visible tool trace, live cart, and a confirmation before every order. Not deployed yet |
+| M4 Genie agent | Works locally: streaming chat, visible tool trace, live cart, dish cards, order tracking, and a confirmation before every order. Not deployed yet |
 | M5 Guardrails | Done in the commerce core. Genie's own rules are in `agent/decide.py` and `agent/genie.py` |
 | M6 Evals | 40 official cases in `data/intents.json`, and one of ours in `evals/extra_intents.json`. The script that runs them is not written yet |
 
@@ -109,6 +109,10 @@ The API and MCP server are deployed. Genie and the web app work locally and are 
 - A confirmation id proves that a preview happened, not that a person agreed. An outside assistant can call `preview_order` and `place_order` back to back, so keep its tool-approval prompt on.
 - Allergy checks use the restaurant's declared allergens. They cannot rule out traces in the kitchen.
 - Genie runs on free model quotas. Groq allows 100 requests a day, and one chat message uses about two or three. After that Genie uses Gemini, and if both are used up it says so.
+
+## Photos
+
+The dataset has no pictures. The photos in `web/public/food/` come from Wikimedia Commons, under Creative Commons licences or in the public domain. They were cropped, resized and slightly colour-adjusted. They show the kind of dish, not the restaurant's own plate, and the app says so. Authors and licences are in `web/lib/photo-credits.json` and on the Settings page.
 
 ## AI usage log
 
@@ -121,3 +125,4 @@ The API and MCP server are deployed. Genie and the web app work locally and are 
 | 21 Dec 2026 | Claude Code | MCP server, live check script, faster password hashing | Official MCP client in tests, MCP Inspector, and the live check. The live check first showed two failures: both were mistakes in the check, but they revealed logins taking 7 to 9 seconds |
 | 21 Dec 2026 | Claude Code | Switch from synthetic to official data, better search ranking | Automated tests, and a check of which official intents the data can satisfy. It showed that fish is never declared as an allergen. Allowing only dishes marked veg for a fish allergy was recommended by an AI reviewer and approved by me |
 | 21 Dec 2026 | Claude Code | Genie agent, chat streaming, web app, IST times | Automated tests with a scripted model, real chats with Groq and with Gemini, and a full order in a real browser from sign-up to a placed order |
+| 21 Dec 2026 | Claude Code | Redesign of the web app, dish cards, order list | Built from a design brief I supplied. Automated tests, and full orders in a real browser at five screen sizes with the real models. This caught Genie saying it had added a dish when it had not. Code now checks that claim |
