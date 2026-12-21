@@ -45,7 +45,7 @@ Nothing is deployed yet. "Done" means built and tested locally.
 | M3 MCP server | Not started |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Done in the commerce core |
-| M6 Evals | Not started |
+| M6 Evals | First case written in `evals/intents.json`. It cannot run until Genie and the eval script exist |
 
 ## Known limits
 
@@ -58,4 +58,5 @@ Nothing is deployed yet. "Done" means built and tested locally.
 |---|---|---|---|
 | 21 Dec 2026 | Claude Code | Plan review, schema, dataset generator, importer | Automated tests, import into Postgres |
 | 21 Dec 2026 | Claude Code | Auth, commerce core, safety rules, REST API | Automated tests, plus breaking four rules on purpose to see tests fail. This exposed a missing concurrency test, which was added |
-| 21 Dec 2026 | Claude Code | Allergy limits that survive an emptied cart, blocking of untracked allergens, ARCHITECTURE.md | I chose both rules after reviewing the first version. Automated tests cover the block, the override and the reset |
+| 21 Dec 2026 | Claude Code | Allergy limits that survive an emptied cart, blocking of untracked allergens, ARCHITECTURE.md | Both rules were recommended by an AI reviewer and approved by me. Automated tests cover the block, the override and the reset |
+| 21 Dec 2026 | Claude Code | Diet given in chat, allergy phrases, rate limits | I asked for these. A fake `X-Forwarded-For` header got past the old login limit in a real test, so limits no longer use IP addresses |

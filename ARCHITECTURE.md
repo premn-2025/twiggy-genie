@@ -48,7 +48,8 @@ Money is stored in whole paise. Every query for user data filters on the user id
 - **Diet and allergens:** one function, `check_dish`, is used by search, menu, cart, preview and placement.
 - **Missing dish data:** a dish with unknown allergens is blocked for anyone with an allergy.
 - **Untracked allergens:** the data covers ten allergens. If a user names another, such as kiwi, all ordering is blocked. Only the logged-in user can override this, after a warning, and the receipt then says that allergen was not checked.
-- **Chat limits:** diet and allergens given in chat last until an order is placed or the logged-in user resets them. Emptying the cart clears only budget and time.
+- **Allergy phrases:** "peanut allergy", "no peanuts" and "lactose intolerance" become standard names. Any word left over is kept as unknown, so it blocks.
+- **Chat limits:** a diet given in chat can only make the profile stricter. Diet and allergens given in chat last until an order is placed or the logged-in user resets them. Emptying the cart clears only budget and time.
 - **Injected text:** restaurant descriptions are never returned. Names are cut to one line of 80 characters. Even if a model obeys injected text, the core still checks what it asks for.
 
 ### What each token can do
@@ -69,6 +70,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | Search reads all of a city's dishes and filters in Python | The same safety function everywhere | Fine for about 500 dishes per city, not for 500,000 |
 | Tables are made by `create_all`, not migrations | One less tool | A changed column needs a manual step |
 | Rate limits are kept in memory | No extra service | They reset on restart and only suit one server |
+| Rate limits use the email or a server-wide count, not IP addresses | Fake `X-Forwarded-For` headers do nothing | Someone can use up a shared limit, or block one email's logins, for a minute at a time |
 | Untracked allergens block everything | Never guesses about safety | An assistant that passes a word we don't know, such as "onion", also blocks ordering until the user acts |
 
 ## Decision log
@@ -78,3 +80,5 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | 21 Dec 2026 | Approvals are tied to one confirmation instead of a cart version |
 | 21 Dec 2026 | Diet and allergens given in chat survive an emptied cart. Before, removing the only dish also removed "no peanuts" |
 | 21 Dec 2026 | Untracked allergens block ordering, with an override for the logged-in user only. Before, they only added a note to the receipt |
+| 21 Dec 2026 | A diet given in chat is saved and enforced, like allergies |
+| 21 Dec 2026 | Rate limits stopped using IP addresses. A test with a new fake address on each request got 30 out of 30 logins past a limit of 20 |
