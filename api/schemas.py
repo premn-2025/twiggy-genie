@@ -41,6 +41,7 @@ class DishOut(BaseModel):
     spice: int = Field(description="0 mild to 5 very hot")
     rating: float
     eta_min: int
+    why: list[str] = Field(default=[], description="Limits this dish was checked against and fits. Filled in by search")
 
 
 class RestaurantOut(BaseModel):
@@ -53,9 +54,22 @@ class RestaurantOut(BaseModel):
     dishes: list[DishOut]
 
 
+class Alternative(BaseModel):
+    """The smallest change of one limit that would find a dish. Never a diet or allergy change."""
+    kind: Literal["budget", "time"]
+    current: float = Field(description="The limit now, in rupees or minutes")
+    needed: float
+    dish: DishOut
+    restaurant_id: str
+    restaurant: str
+
+
 class SearchOut(BaseModel):
     restaurants: list[RestaurantOut]
     message: str
+    alternatives: list[Alternative] = []
+    hidden_count: int = Field(default=0, description="Matching dishes left out because of the user's diet or allergies")
+    hidden_example: str = ""
 
 
 class MenuOut(BaseModel):
@@ -89,6 +103,7 @@ class Receipt(BaseModel):
     """Built by code from the checks that ran, never by the model."""
     diet: list[str]
     allergens_checked: list[str]
+    allergens_unchecked: list[str] = Field(default=[], description="The user's allergens that our data never declares")
     allergen_note: str
     restaurant_open: bool
     eta_min: int

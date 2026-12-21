@@ -146,6 +146,11 @@ def place(data: PlaceIn, token=Depends(current_token), db=Depends(get_db)) -> Or
     return commerce.place_order(db, token.user_id, data.confirmation_id)
 
 
+@router.get("/orders")
+def orders(token=Depends(current_token), db=Depends(get_db)) -> list[OrderOut]:
+    return commerce.list_orders(db, token.user_id)
+
+
 @router.get("/orders/{order_id}")
 def track(order_id: int, token=Depends(current_token), db=Depends(get_db)) -> OrderOut:
     return commerce.track_order(db, token.user_id, order_id)

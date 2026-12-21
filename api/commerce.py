@@ -16,7 +16,7 @@ from api.errors import ServiceError
 from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, Order, OrderingContext, OrderItem,
                         Restaurant, User)
 from api.safety import check_dish, clean
-from api.schemas import (CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, RestaurantOut,
+from api.schemas import (Alternative, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, RestaurantOut,
                          SearchOut)
 from api.vocab import ALLERGENS, normalise_allergens
 
@@ -232,6 +232,21 @@ def match_score(words: list[str], dish: Dish, restaurant: Restaurant) -> int:
     return score
 
 
+def why_it_fits(dish: DishOut, limits: safety.Limits, price_limit: float, eta_limit: int | None, spicy: bool) -> list[str]:
+    """The checks a found dish passed, in words. Built from the same numbers the filters used."""
+    reasons = [f"Fits a {diet} diet" for diet in dict.fromkeys(limits.diets) if diet != "nonveg"]
+    checked = sorted(limits.allergens & ALLERGENS)
+    if checked:
+        reasons.append(f"No declared {', '.join(checked).replace('_', ' ')}")
+    if dish.price <= price_limit:
+        reasons.append(f"Within ₹{price_limit:,.0f}")
+    if eta_limit is not None:
+        reasons.append(f"Arrives within {eta_limit} min")
+    if spicy:
+        reasons.append(f"Spice {dish.spice} of {safety.MAX_SPICE}")
+    return reasons
+
+
 def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = None, veg: bool = False,
                        max_price: float | None = None, min_rating: float | None = None, max_eta_min: int | None = None,
                        exclude_allergens: list[str] | None = None, min_spice: int = 0,
@@ -286,8 +301,10 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         too_slow = eta_limit is not None and out.eta_min > eta_limit
         if too_dear or too_slow:
             if too_dear != too_slow and safety.is_open(restaurant, clock.now()):
-                (dearer if too_dear else slower).append((-score, out.price if too_dear else out.eta_min, out.name, clean(restaurant.name)))
+                (dearer if too_dear else slower).append((-score, out.price if too_dear else out.eta_min, out.dish_id, out, restaurant))
             continue
+        price_limit = limits.max_total / 100 if max_price is None else min(max_price, limits.max_total / 100)
+        out.why = why_it_fits(out, limits, price_limit, eta_limit, min_spice >= safety.SPICY)
         matches.setdefault(restaurant.id, (restaurant, []))[1].append((score, out))
 
     found = []
@@ -299,24 +316,28 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
             dishes=[d for _, d in dishes[:3]])))
     # Open first, then best word match, then rating.
     found.sort(key=lambda pair: (not pair[1].open_now, -pair[0], -pair[1].rating, pair[1].restaurant_id))
-    message = ""
+    message, alternatives = "", []
     if words and found and max(score for score, _ in found) < 2 * len(words) - 1:
         message = "No dish matches every word. These are the closest: ask the user before choosing one."
     if not found:
         message = "Nothing matches all of these limits. Diet and allergy limits cannot be relaxed."
         # The smallest change that would find something, so the user can choose.
         if dearer:
-            _, price, name, place = min(dearer)
-            message += f" At Rs {price:g} there is {name} from {place}."
+            _, price, _, dish, place = min(dearer, key=lambda row: row[:3])
+            message += f" At Rs {price:g} there is {dish.name} from {clean(place.name)}."
+            alternatives.append(Alternative(kind="budget", current=max_price, needed=price, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
         if slower:
-            _, minutes, name, place = min(slower)
-            message += f" In {minutes} minutes there is {name} from {place}."
+            _, minutes, _, dish, place = min(slower, key=lambda row: row[:3])
+            message += f" In {minutes} minutes there is {dish.name} from {clean(place.name)}."
+            alternatives.append(Alternative(kind="time", current=eta_limit, needed=minutes, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
     if hidden and words:
         message = f"{len(hidden)} matching dishes were hidden because of the user's diet or allergies. For example, {hidden[0]}. {message}".strip()
     untracked = safety.blocking_allergens(limits)
     if untracked:
         message = untracked_warning(untracked)
-    return SearchOut(restaurants=[r for _, r in found[:5]], message=message)
+        alternatives = []
+    return SearchOut(restaurants=[r for _, r in found[:5]], message=message, alternatives=alternatives,
+                     hidden_count=len(hidden) if words else 0, hidden_example=hidden[0] if hidden and words else "")
 
 
 def get_menu(db, user_id: int, restaurant_id: str, max_price: float | None = None, max_spice: int = safety.MAX_SPICE) -> MenuOut:
@@ -438,6 +459,7 @@ def preview_order(db, user_id: int, max_total: float | None = None) -> PreviewOu
     if total > safety.HIGH_VALUE:
         reasons.append("high_value")
     receipt = Receipt(diet=limits.diets, allergens_checked=sorted(limits.allergens & ALLERGENS), allergen_note=allergen_note(limits),
+                      allergens_unchecked=sorted(limits.allergens - ALLERGENS),
                       restaurant_open=True, eta_min=current.eta_min, eta_limit_min=limits.max_eta_min,
                       total=current.total, budget=limits.max_total / 100)
     # Only the newest preview can be ordered.
@@ -563,6 +585,12 @@ def find_order(db, user_id: int, order_id: int) -> Order:
 
 def track_order(db, user_id: int, order_id: int) -> OrderOut:
     return order_out(db, find_order(db, user_id, order_id))
+
+
+def list_orders(db, user_id: int) -> list[OrderOut]:
+    """The user's latest orders, newest first."""
+    orders = db.scalars(select(Order).where(Order.user_id == user_id).order_by(Order.id.desc()).limit(20))
+    return [order_out(db, order) for order in orders]
 
 
 def cancel_order(db, user_id: int, order_id: int) -> OrderOut:
