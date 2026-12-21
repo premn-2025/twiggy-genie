@@ -25,7 +25,7 @@ export function DietMark({ dish }: { dish: Dish }) {
 }
 
 export default function DishCard({ dish }: { dish: Pick }) {
-  const { send, busy, cart, rules } = useApp();
+  const { addDish, busy, cart, rules } = useApp();
   const over = dish.price - rules.budget;
   const inCart = cart?.items.some((i) => i.dish_id === dish.dish_id);
   const otherPlace = Boolean(cart?.restaurant_id && cart.restaurant_id !== dish.restaurant_id);
@@ -51,7 +51,7 @@ export default function DishCard({ dish }: { dish: Pick }) {
             <button
               className={otherPlace ? "small" : "small primary"} disabled={busy} aria-label={`${otherPlace ? "Start a new cart with" : "Add"} ${dish.name}`}
               title={otherPlace ? `This replaces your ${cart!.restaurant} cart` : undefined}
-              onClick={() => send({ dish: { dish_id: dish.dish_id, replace_cart: otherPlace } }, `Add ${dish.name}`)}
+              onClick={() => addDish(dish, dish)}
             >
               {otherPlace ? <><RefreshCw aria-hidden="true" />New cart</> : <><Plus aria-hidden="true" />Add</>}
             </button>

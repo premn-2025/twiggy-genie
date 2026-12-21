@@ -14,7 +14,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
   const [error, setError] = useState("");
   const missing = !known;
   useEffect(() => {
-    if (missing) api<Order>(`/orders/${encodeURIComponent(id)}`).then(setOlder, () => setError("We couldn't find that order."));
+    if (missing) api<Order>(`/orders/${encodeURIComponent(id)}`).then(setOlder, (problem: Error) => setError(problem.message));
   }, [id, missing]);
   const order = known ?? older;
   return (

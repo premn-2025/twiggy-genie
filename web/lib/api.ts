@@ -17,6 +17,7 @@ export type Receipt = {
   allergens_checked: string[];
   allergens_unchecked?: string[]; // missing on previews saved before this field existed
   allergen_note: string;
+  checks?: { state: "pass" | "warn" | "fail" | "info"; label: string; result: string }[]; // missing on previews saved before this field existed
   restaurant_open: boolean;
   eta_min: number;
   eta_limit_min: number | null;

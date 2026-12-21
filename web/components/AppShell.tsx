@@ -7,6 +7,7 @@ import { Compass, LogOut, MapPin, MessageCircle, ReceiptText, Settings, Shopping
 import { rupees, words } from "@/lib/api";
 import { cartCount, useApp } from "@/lib/store";
 import { Logo, Mark } from "./Brand";
+import ReplaceCart from "./ReplaceCart";
 import CartPanel, { CartSheet } from "./CartPanel";
 
 const PAGES = [
@@ -107,6 +108,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       )}
       <nav className="bottom" aria-label="Main">{links(true)}</nav>
+      <ReplaceCart />
       <CartSheet open={sheet} onClose={() => setSheet(false)} />
     </div>
   );

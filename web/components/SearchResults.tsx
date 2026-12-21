@@ -6,20 +6,18 @@ import { useApp } from "@/lib/store";
 import { DishRow, picks } from "./DishCard";
 
 function Option({ option }: { option: Alternative }) {
-  const { send, busy, cart } = useApp();
+  const { addDish, busy } = useApp();
   const budget = option.kind === "budget";
   const text = budget ? `up to ${rupees(option.needed)}` : `within ${option.needed} minutes`;
-  const otherPlace = Boolean(cart?.restaurant_id && cart.restaurant_id !== option.restaurant_id);
   return (
     <button
       className="option" disabled={busy}
-      onClick={() => send({ dish: { dish_id: option.dish.dish_id, replace_cart: otherPlace, ...(budget ? { max_total: option.needed } : { max_eta_min: option.needed }) } },
-        `Add ${option.dish.name}, ${text}`)}
+      onClick={() => addDish(option.dish, option, budget ? { max_total: option.needed } : { max_eta_min: option.needed }, `, ${text}`)}
     >
       {budget ? <Wallet aria-hidden="true" /> : <Clock aria-hidden="true" />}
       <span>
         <b>{budget ? `Raise the budget from ${rupees(option.current)} to ${rupees(option.needed)}` : `Wait ${option.needed} minutes instead of ${option.current}`}</b>
-        {" "}and get {option.dish.name} from {option.restaurant}{otherPlace && ". This replaces your cart"}
+        {" "}and get {option.dish.name} from {option.restaurant}
       </span>
       <ArrowRight aria-hidden="true" />
     </button>

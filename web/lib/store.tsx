@@ -3,7 +3,7 @@
 // The server is always the source of truth. This only holds its last answer.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api, ApiError, Cart, ChatEvent, ChatRequest, Limits, Message, Order, Profile, streamChat, Waiting } from "./api";
+import { api, ApiError, Cart, ChatEvent, ChatRequest, DishButton, Limits, Message, Order, Profile, streamChat, Waiting } from "./api";
 
 /** Adds one event to the reply being written. */
 function addEvent(reply: Message, event: ChatEvent): Message {
@@ -20,6 +20,8 @@ function addEvent(reply: Message, event: ChatEvent): Message {
   return reply;
 }
 
+type Replacing = { request: ChatRequest; shown: string; name: string; restaurant: string };
+
 function useAppState() {
   const router = useRouter();
   const pathname = usePathname();
@@ -33,6 +35,7 @@ function useAppState() {
   const [busy, setBusy] = useState(false); // Genie is answering
   const [cartBusy, setCartBusy] = useState(false);
   const [error, setError] = useState("");
+  const [replacing, setReplacing] = useState<Replacing | null>(null); // waiting for the user's answer in ReplaceCart
   const path = useRef(pathname);
   path.current = pathname;
 
@@ -104,6 +107,20 @@ function useAppState() {
     }
   }
 
+  /** An Add button. If the cart is from another restaurant, the user is asked first. */
+  function addDish(dish: { dish_id: string; name: string }, from: { restaurant_id: string; restaurant: string }, raise: Omit<DishButton, "dish_id"> = {}, note = "") {
+    const other = Boolean(cart?.restaurant_id && cart.restaurant_id !== from.restaurant_id);
+    const request = { dish: { dish_id: dish.dish_id, replace_cart: other, ...raise } };
+    const shown = `Add ${dish.name}${note}`;
+    if (other) setReplacing({ request, shown, name: dish.name, restaurant: from.restaurant });
+    else send(request, shown);
+  }
+
+  function answerReplace(yes: boolean) {
+    if (yes && replacing) send(replacing.request, replacing.shown);
+    setReplacing(null);
+  }
+
   /** Runs one change outside the chat. The server makes any open preview invalid, so its button goes away here too. */
   async function change(work: () => Promise<unknown>) {
     if (busy || cartBusy) return false;
@@ -131,7 +148,7 @@ function useAppState() {
   };
 
   return {
-    rules, ready, messages, waiting, cart, limits, profile, orders, busy, cartBusy, error, load, send, setError,
+    rules, ready, messages, waiting, cart, limits, profile, orders, busy, cartBusy, error, load, send, addDish, replacing, answerReplace, setError,
     setQuantity: (dish_id: string, quantity: number) => change(() => api("/cart", "POST", { dish_id, quantity })),
     clearLimits: () => change(() => api("/limits/reset", "POST", {})),
     acceptRisk: (allergens: string[]) => change(() => api("/profile/accept-untracked-allergens", "POST", { allergens, understood: true })),

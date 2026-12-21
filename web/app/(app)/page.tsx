@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 import Composer from "@/components/Composer";
 import { differentDishes, DishRow, Pick, picks } from "@/components/DishCard";
 import { statusName } from "@/components/OrderTracker";
-import { api, Results } from "@/lib/api";
+import { api, Results, words } from "@/lib/api";
 import { isActive, useApp } from "@/lib/store";
 
 const CRAVINGS = [
@@ -35,6 +35,8 @@ export default function Discover() {
   const { send, busy, profile, orders, limits } = useApp();
   const now = forNow(hourInIndia());
   const [found, setFound] = useState<{ title: string; dishes: Pick[] } | null>(null);
+  const [failed, setFailed] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const active = orders.find(isActive);
   const blocked = Boolean(limits?.blocking.length);
   const key = JSON.stringify([profile, limits]);
@@ -42,17 +44,19 @@ export default function Discover() {
   // Real dishes from this city that pass the same safety checks as a search in chat.
   useEffect(() => {
     let gone = false;
+    setFailed("");
+    setFound(null);
     const search = (filters: string) => api<Results>(`/restaurants?min_rating=4&max_price=${profile!.budget}${filters}`);
     (async () => {
       const [forMeal, any] = await Promise.all([search(`&cuisine=${encodeURIComponent(now.cuisine)}`), search("")]);
       const first = picks(forMeal, 15); // may be empty: not every city has every cuisine
       const dishes = differentDishes([...first, ...picks(any, 15)].filter((d) => d.open)).slice(0, 8);
       if (!gone) setFound({ title: first.length >= 3 ? `Good for ${now.meal} in ${profile!.city}` : `Well rated in ${profile!.city}`, dishes });
-    })().catch(() => !gone && setFound({ title: "", dishes: [] }));
+    })().catch((problem: Error) => !gone && setFailed(navigator.onLine ? problem.message : "You are offline."));
     return () => {
       gone = true;
     };
-  }, [key, now.cuisine]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, now.cuisine, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="discover">
@@ -86,13 +90,27 @@ export default function Discover() {
         </div>
       </section>
 
-      {!blocked && found?.dishes.length === 0 && found.title && (
+      {blocked && (
+        <section className="notice">
+          <h2>Suggestions are paused</h2>
+          <p>We can&apos;t check dishes for {words(limits!.blocking)}, because restaurants don&apos;t declare it. Your cart explains your choices.</p>
+          <button onClick={() => window.dispatchEvent(new Event("open-cart"))}>Open cart</button>
+        </section>
+      )}
+      {!blocked && failed && (
+        <section className="notice" role="alert">
+          <h2>We couldn&apos;t load suggestions</h2>
+          <p>{failed} You can still ask Genie above.</p>
+          <button onClick={() => setAttempt(attempt + 1)}>Try again</button>
+        </section>
+      )}
+      {!blocked && found?.dishes.length === 0 && (
         <section>
           <h2>Nothing to suggest within ₹{profile!.budget}</h2>
           <p className="sub">No open, well-rated dish in {profile!.city} fits your saved diet, allergies and budget right now. Ask Genie for the closest match.</p>
         </section>
       )}
-      {!blocked && (found === null || found.dishes.length > 0) && (
+      {!blocked && !failed && (found === null || found.dishes.length > 0) && (
         <section>
           <h2>{found?.title ?? `Finding dishes in ${profile!.city}`}</h2>
           <p className="sub">Each one fits your saved diet, allergies and budget.</p>

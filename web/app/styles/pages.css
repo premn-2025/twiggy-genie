@@ -3,6 +3,9 @@
 .discover > section { animation: rise 260ms ease; }
 .discover h2 { margin-bottom: 14px; }
 .discover h2 + .sub { margin: -10px 0 14px; font-size: 15px; }
+.notice { display: grid; justify-items: start; gap: 10px; padding: 22px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--card); }
+.discover .notice h2 { margin: 0; }
+.notice p { color: var(--soft); }
 .activeOrder { display: flex; align-items: center; gap: 13px; min-height: 52px; margin-bottom: -16px; padding: 10px 18px; border-radius: var(--r-m); background: var(--green-soft); color: var(--ink); font-weight: 400; font-size: 15px; text-decoration: none; }
 .activeOrder i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--green); animation: blink 1.2s ease-in-out infinite alternate; }
 .activeOrder svg { margin-left: auto; }
