@@ -9,10 +9,10 @@ Dashed parts are planned and not built yet.
 ```mermaid
 flowchart LR
     REST[REST API<br/>api/routes.py] --> Core
-    MCP[MCP server<br/>/mcp] -.-> Core
+    MCP[MCP server<br/>api/mcp_server.py] --> Core
     Web[Web app] -.-> REST
     Web -.-> Genie[Genie agent] -.-> MCP
-    Other[Claude, Cursor, other assistants] -.-> MCP
+    Other[Claude, Cursor, other assistants] --> MCP
     Core[Commerce core<br/>api/commerce.py] --> Safety[Safety rules<br/>api/safety.py]
     Core --> DB[(Postgres)]
 ```
@@ -47,7 +47,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 
 - **Diet and allergens:** one function, `check_dish`, is used by search, menu, cart, preview and placement.
 - **Missing dish data:** a dish with unknown allergens is blocked for anyone with an allergy.
-- **Untracked allergens:** the data covers ten allergens. If a user names another, such as kiwi, all ordering is blocked. Only the logged-in user can override this, after a warning, and the receipt then says that allergen was not checked.
+- **Untracked allergens:** the dataset declares seven: peanut, tree nut, dairy, gluten, egg, soy and shellfish. If a user names another, such as kiwi or fish, all ordering is blocked. "Fish Fry" declares no allergens, so guessing would be dangerous. Only the logged-in user can override this, after a warning, and the receipt then says that allergen was not checked.
 - **Allergy phrases:** "peanut allergy", "no peanuts" and "lactose intolerance" become standard names. Any word left over is kept as unknown, so it blocks.
 - **Chat limits:** a diet given in chat can only make the profile stricter. Diet and allergens given in chat last until an order is placed or the logged-in user resets them. Emptying the cart clears only budget and time.
 - **Injected text:** restaurant descriptions are never returned. Names are cut to one line of 80 characters. Even if a model obeys injected text, the core still checks what it asks for.
@@ -61,6 +61,18 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | Approve an expensive order | Yes | No |
 | Override an untracked allergen, or reset chat limits | Yes | No |
 
+## MCP server
+
+- Each of the eight tools calls one function in the commerce core. No rule lives in the MCP layer, so REST and MCP cannot disagree.
+- The bearer token is checked on every request, and the user id comes only from it. No tool accepts a user id.
+- Errors are a stable code and a short message, such as `DISH_NOT_ALLOWED: Butter Chicken does not fit a veg diet.`
+- It is stateless: a restart of the free server does not break a connected assistant.
+- `veg` filters one search. `diet` is what the user says they eat, so it is saved and enforced.
+
+## Search
+
+Words are matched against dish names and cuisines first. A restaurant's name counts only when the whole search is that name, because names say little about the food: "Biryani Express 31" sells desserts. When no dish matches every word, or matches were hidden for safety, the result says so.
+
 ## Trade-offs
 
 | Choice | Benefit | Cost |
@@ -69,6 +81,8 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | Each user's requests run one at a time | Simple, with no race conditions | Two tabs of one user wait for each other |
 | Search reads all of a city's dishes and filters in Python | The same safety function everywhere | Fine for about 500 dishes per city, not for 500,000 |
 | Tables are made by `create_all`, not migrations | One less tool | A changed column needs a manual step |
+| Password hashing uses OWASP's minimum argon2id settings, two at a time | Logins stay quick, and a rush cannot use up the free server's memory | Cheaper to crack than the library's default if the database leaked |
+| Opening hours are not enforced by default, only `is_open` | Orders and tests work at any hour, as the dataset's rule asks | A 3 am order to a 10:00 to 23:00 restaurant is accepted |
 | Rate limits are kept in memory | No extra service | They reset on restart and only suit one server |
 | Rate limits use the email or a server-wide count, not IP addresses | Fake `X-Forwarded-For` headers do nothing | Someone can use up a shared limit, or block one email's logins, for a minute at a time |
 | Untracked allergens block everything | Never guesses about safety | An assistant that passes a word we don't know, such as "onion", also blocks ordering until the user acts |
@@ -82,3 +96,5 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | 21 Dec 2026 | Untracked allergens block ordering, with an override for the logged-in user only. Before, they only added a note to the receipt |
 | 21 Dec 2026 | A diet given in chat is saved and enforced, like allergies |
 | 21 Dec 2026 | Rate limits stopped using IP addresses. A test with a new fake address on each request got 30 out of 30 logins past a limit of 20 |
+| 21 Dec 2026 | The official dataset replaced the synthetic one, with its ids unchanged |
+| 21 Dec 2026 | Fish, sesame and mustard moved from tracked to untracked, because the official data never declares them |

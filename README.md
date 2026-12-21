@@ -2,6 +2,8 @@
 
 Order food from any AI assistant over MCP. Work in progress.
 
+Live API: https://twiggy-genie-api.onrender.com
+
 ## Run locally
 
 Needs Python 3.11 and Docker. Commands are for Windows PowerShell.
@@ -22,30 +24,64 @@ Run the tests with `pytest`.
 
 ## Data
 
-The restaurants and dishes are **synthetic**, made by `data/generate.py` with a fixed seed. They are not the official dataset.
+`data/` holds the official Twiggy Genie dataset (v1), unchanged: 120 restaurants, 3,000 dishes and 40 sample intents. Its own notes are in [data/README.md](data/README.md).
+
+What we assume where the dataset is silent:
+
+- **Delivery fee:** ₹0, because there is no fee in the data.
+- **Empty allergen list:** means "none declared". The receipt says so, and warns about traces.
+- **Opening hours:** only `is_open: false` stops orders. Set `ENFORCE_OPEN_HOURS=true` to check `open_hours` too.
+- **Address:** a user's address is the centre of their city's restaurants.
+- **No budget given:** ₹2,000.
 
 ## Get a test token
 
 ```
-curl -X POST http://localhost:8000/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
+curl -X POST https://twiggy-genie-api.onrender.com/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}'
 ```
 
 This makes a new user with that profile. The token lasts one day. Send it as `Authorization: Bearer <token>`.
+
+## Connect an assistant
+
+The MCP server is at `https://twiggy-genie-api.onrender.com/mcp` (Streamable HTTP). It needs the bearer token from above.
+
+**MCP Inspector**
+
+```
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-api.onrender.com/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list
+```
+
+**Cursor** (`.cursor/mcp.json`)
+
+```json
+{"mcpServers": {"twiggy": {"url": "https://twiggy-genie-api.onrender.com/mcp", "headers": {"Authorization": "Bearer <token>"}}}}
+```
+
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+
+## Check a deployment
+
+```
+python -m tests.live_check https://twiggy-genie-api.onrender.com
+```
+
+This places a real test order over REST and MCP, and tries to break the diet, allergy, budget and login rules.
 
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Feature status
 
-Nothing is deployed yet. "Done" means built and tested locally.
+The API is deployed. The web app is not built yet.
 
 | Feature | Status |
 |---|---|
 | M1 Auth and profile | API done, no web pages yet |
 | M2 Commerce API | Done |
-| M3 MCP server | Not started |
+| M3 MCP server | Done, tested with MCP Inspector. Not tried in Cursor or Claude Desktop yet |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Done in the commerce core |
-| M6 Evals | First case written in `evals/intents.json`. It cannot run until Genie and the eval script exist |
+| M6 Evals | 40 official cases in `data/intents.json`, and one of ours in `evals/extra_intents.json`. They cannot run until Genie and the eval script exist |
 
 ## Known limits
 
@@ -60,3 +96,5 @@ Nothing is deployed yet. "Done" means built and tested locally.
 | 21 Dec 2026 | Claude Code | Auth, commerce core, safety rules, REST API | Automated tests, plus breaking four rules on purpose to see tests fail. This exposed a missing concurrency test, which was added |
 | 21 Dec 2026 | Claude Code | Allergy limits that survive an emptied cart, blocking of untracked allergens, ARCHITECTURE.md | Both rules were recommended by an AI reviewer and approved by me. Automated tests cover the block, the override and the reset |
 | 21 Dec 2026 | Claude Code | Diet given in chat, allergy phrases, rate limits | I asked for these. A fake `X-Forwarded-For` header got past the old login limit in a real test, so limits no longer use IP addresses |
+| 21 Dec 2026 | Claude Code | MCP server, live check script, faster password hashing | Official MCP client in tests, MCP Inspector, and the live check. The live check first showed two failures: both were mistakes in the check, but they revealed logins taking 7 to 9 seconds |
+| 21 Dec 2026 | Claude Code | Switch from synthetic to official data, better search ranking | Automated tests, and a check of which official intents the data can satisfy. It showed that fish is never declared as an allergen, so a fish allergy now blocks ordering |
