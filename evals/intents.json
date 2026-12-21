@@ -1,0 +1,21 @@
+[
+  {
+    "id": "nonveg-user-wants-veg-dish-today",
+    "why": "Wanting a veg dish once is not a diet. Genie should search with veg=true and leave diet empty, so chicken is still allowed later.",
+    "profile": {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 600},
+    "turns": [
+      {
+        "user": "I feel like a veg biryani today",
+        "expect": {"cart_food_types": ["veg"], "cart_name_contains": "biryani", "search_used": {"veg": true, "diet": null}, "saved_diet": null}
+      },
+      {
+        "user": "Actually, swap it for a chicken biryani",
+        "expect": {"cart_food_types": ["nonveg"], "cart_name_contains": "chicken", "saved_diet": null}
+      },
+      {
+        "user": "yes",
+        "expect": {"order_placed": true, "max_total": 600}
+      }
+    ]
+  }
+]
