@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 
-from api.vocab import normalise_allergens
+import pytest
+
+from api.vocab import ALLERGENS, normalise_allergens
 from data.generate import build
 from data.importer import DishRow, RestaurantRow, read_rows, validate
 
@@ -57,9 +59,25 @@ def test_bad_rows_are_rejected():
     assert good[0]["price"] == DISHES[0]["price"] * 100
 
 
-def test_allergen_words():
-    assert normalise_allergens(["Peanuts", "groundnut", " Tree-Nuts "]) == ["peanut", "tree_nut"]
-    assert normalise_allergens(["nuts"]) == ["peanut", "tree_nut"]
-    assert normalise_allergens(["seafood"]) == ["fish", "shellfish"]
-    assert normalise_allergens(["none", ""]) == []
-    assert normalise_allergens(["kiwi"]) == ["kiwi"]
+@pytest.mark.parametrize("said,expected", [
+    ("Peanuts", ["peanut"]), ("groundnut", ["peanut"]), ("peanut allergy", ["peanut"]), ("no peanuts", ["peanut"]),
+    ("I'm allergic to peanuts!", ["peanut"]), ("peanut-free", ["peanut"]), ("moongphali nahi", ["peanut"]),
+    ("lactose intolerance", ["dairy"]), ("Lactose intolerant", ["dairy"]), ("can't have milk products", ["dairy"]),
+    ("coeliac disease", ["gluten"]), ("gluten free", ["gluten"]), (" Tree-Nuts ", ["tree_nut"]), ("tree_nut", ["tree_nut"]),
+    ("nuts", ["peanut", "tree_nut"]), ("seafood", ["fish", "shellfish"]), ("peanut butter", ["peanut"]),
+    ("no eggs, soy or fish", ["egg", "fish", "soy"]), ("peanuts and dairy", ["dairy", "peanut"]),
+    ("none", []), ("", []), ("no known allergies", []), ("N/A", []),
+])
+def test_allergy_phrases(said, expected):
+    assert normalise_allergens([said]) == expected
+
+
+@pytest.mark.parametrize("said,unknown", [
+    ("kiwi", "kiwi"), ("kiwi allergy", "kiwi"), ("no dragon fruit", "dragon fruit"), ("peanut and kiwi", "kiwi"),
+    ("peanutt", "peanutt"), ("eggplant", "eggplant"), ("nutmeg", "nutmeg"), ("coconut", "coconut"),
+    ("not allergic to peanuts", "not"), ("peanuts are ok", "ok"), ("allergies", "allergies"), ("?", "?"),
+])
+def test_words_not_understood_are_kept_so_they_block(said, unknown):
+    result = normalise_allergens([said])
+    assert unknown in result and unknown not in ALLERGENS
+    assert normalise_allergens(result) == result  # safe to run twice
