@@ -168,3 +168,4 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | A message that came from the microphone cannot confirm an order. `voice: true` goes with it, and `decide_turn` in `agent/genie.py` answers a spoken yes with "tap the button" and keeps the preview |
 | 21 Dec 2026 | If the model's quota runs out after it changed the cart, the preview is still shown. In a browser test the cart had changed but the user only saw "busy" |
 | 21 Dec 2026 | Safe Table guests join a shared dish themselves. If one person could add others, they could also raise what the others pay |
+| 21 Dec 2026 | Weather only chooses search words. The normal search still picks the dishes, so a suggestion can never include a blocked one |

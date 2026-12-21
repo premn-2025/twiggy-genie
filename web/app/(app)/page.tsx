@@ -31,10 +31,12 @@ function forNow(hour: number) {
   return { greeting: "Up late?", meal: "a late bite", cuisine: "Street Food" };
 }
 
+type Weather = { mood: string; title: string; searches: string[]; temperature: number };
+
 export default function Discover() {
   const { send, busy, profile, orders, limits } = useApp();
   const now = forNow(hourInIndia());
-  const [found, setFound] = useState<{ title: string; dishes: Pick[] } | null>(null);
+  const [found, setFound] = useState<{ title: string; dishes: Pick[]; weather?: Weather } | null>(null);
   const [failed, setFailed] = useState("");
   const [attempt, setAttempt] = useState(0);
   const active = orders.find(isActive);
@@ -48,6 +50,15 @@ export default function Discover() {
     setFound(null);
     const search = (filters: string) => api<Results>(`/restaurants?min_rating=4&max_price=${profile!.budget}${filters}`);
     (async () => {
+      const weather = await api<Weather | null>("/weather").catch(() => null); // only an extra: without it, the time of day decides
+      if (weather) {
+        const results = await Promise.all(weather.searches.map((words) => api<Results>(`/restaurants?max_price=${profile!.budget}&query=${encodeURIComponent(words)}`)));
+        const fitting = results.flatMap((r) => picks(r, 15).filter((d) => d.open).slice(0, 2)); // two of each kind, from different places
+        if (fitting.length >= 3) {
+          if (!gone) setFound({ title: weather.title, dishes: fitting, weather });
+          return;
+        }
+      }
       const [forMeal, any] = await Promise.all([search(`&cuisine=${encodeURIComponent(now.cuisine)}`), search("")]);
       const first = picks(forMeal, 15); // may be empty: not every city has every cuisine
       const dishes = differentDishes([...first, ...picks(any, 15)].filter((d) => d.open)).slice(0, 8);
@@ -116,7 +127,10 @@ export default function Discover() {
       {!blocked && !failed && (found === null || found.dishes.length > 0) && (
         <section>
           <h2>{found?.title ?? `Finding dishes in ${profile!.city}`}</h2>
-          <p className="sub">Each one fits your saved diet, allergies and budget.</p>
+          <p className="sub">
+            {found?.weather && <>{found.weather.mood} in {profile!.city} now, {found.weather.temperature}°C (<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>). </>}
+            Each one fits your saved diet, allergies and budget.
+          </p>
           {found ? <DishRow dishes={found.dishes} /> : <DishSkeletons />}
         </section>
       )}

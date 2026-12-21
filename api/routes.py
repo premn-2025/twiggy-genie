@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import auth, clock, commerce
+from api import auth, clock, commerce, weather
 from api.auth import current_token, get_db, web_token
 from api.schemas import Allergens, CartOut, ChatLimits, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
@@ -104,6 +104,12 @@ def limits(token=Depends(current_token), db=Depends(get_db)) -> ChatLimits:
 @router.post("/limits/reset", status_code=204)
 def reset_limits(token=Depends(web_token), db=Depends(get_db)):
     commerce.reset_limits(db, token.user_id)
+
+
+@router.get("/weather")
+def city_weather(token=Depends(current_token), db=Depends(get_db)) -> dict | None:
+    address = commerce.get_address(db, token.user_id)
+    return weather.for_city(address.city, address.lat, address.lng)
 
 
 @router.get("/restaurants")
