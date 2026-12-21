@@ -9,6 +9,7 @@ import httpx
 
 RAIN_CODES = {*range(51, 68), *range(80, 83), *range(95, 100)}  # WMO codes: drizzle, rain, showers, thunderstorms
 KEEP, KEEP_FAILURE = 30 * 60, 5 * 60  # seconds
+last_call = "not used yet"  # shown on /ready, because a host's log is not always at hand
 cache: dict[str, tuple[float, dict | None]] = {}  # city -> (use until, answer)
 
 
@@ -32,16 +33,21 @@ def fetch(lat: float, lng: float) -> tuple[float, int]:
 
 
 def for_city(city: str, lat: float, lng: float) -> dict | None:
+    global last_call
     until, answer = cache.get(city, (0, None))
     if time.time() < until:
         return answer
     try:
         temperature, code = fetch(lat, lng)
         answer, keep = suggest(temperature, code), KEEP
+        last_call = "ok"
         if answer:
             answer["temperature"] = round(temperature)
     except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
-        print("weather unavailable:", repr(error), flush=True)
+        last_call = type(error).__name__
+        if isinstance(error, httpx.HTTPStatusError):
+            last_call = f"status {error.response.status_code}: {error.response.text[:120]}"  # Open-Meteo says why, such as a used-up limit
+        print("weather unavailable:", last_call, flush=True)
         answer, keep = None, KEEP_FAILURE
     cache[city] = (time.time() + keep, answer)
     return answer

@@ -3,6 +3,7 @@ import httpx
 import pytest
 
 from api import weather
+from tests.test_auth import sign_up
 
 
 @pytest.fixture(autouse=True)
@@ -38,3 +39,23 @@ def test_every_mood_finds_only_allowed_dishes(new_user):
         found = [user.get("/restaurants", query=words).json() for words in weather.suggest(temperature, code)["searches"]]
         dishes = [d for result in found for r in result["restaurants"] for d in r["dishes"]]
         assert dishes and all(d["jain_ok"] and "dairy" not in d["allergens"] for d in dishes)
+
+
+def test_only_the_city_centre_is_sent(http, monkeypatch):
+    sent = []
+    monkeypatch.setattr(weather, "fetch", lambda lat, lng: sent.append((lat, lng)) or (25, 0))
+    for number, area in enumerate((None, "Viman Nagar")):
+        weather.cache.clear()
+        user = sign_up(http, f"sky{number}@example.com")
+        user.put("/profile", diet="veg", allergens=[], city="Pune", budget=500, area=area)
+        user.get("/weather")
+    assert sent[0] == sent[1]
+
+
+def test_ready_says_why_the_last_call_failed(http, new_user, monkeypatch):
+    def fail(lat, lng):
+        request = httpx.Request("GET", "https://example.com")
+        raise httpx.HTTPStatusError("x", request=request, response=httpx.Response(429, text='{"reason":"limit used up"}', request=request))
+    monkeypatch.setattr(weather, "fetch", fail)
+    new_user().get("/weather")
+    assert "429" in http.get("/ready").json()["weather"] and "limit used up" in http.get("/ready").json()["weather"]

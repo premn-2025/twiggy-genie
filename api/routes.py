@@ -125,8 +125,8 @@ def reset_limits(token=Depends(web_token), db=Depends(get_db)):
 
 @router.get("/weather")
 def city_weather(token=Depends(current_token), db=Depends(get_db)) -> dict | None:
-    address = commerce.get_address(db, token.user_id)
-    return weather.for_city(address.city, address.lat, address.lng)
+    # The city's centre, not the user's address: Open-Meteo learns nothing about where anyone lives.
+    return weather.for_city(*auth.city_centre(db, commerce.get_address(db, token.user_id).city))
 
 
 @router.get("/restaurants")

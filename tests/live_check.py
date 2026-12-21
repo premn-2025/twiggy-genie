@@ -48,7 +48,7 @@ def main(http):
     start = time.time()
     check("health", http.get("/health").json() == {"status": "ok"}, f"{time.time() - start:.1f}s")
     ready = http.get("/ready").json()
-    check("database is seeded", ready == {"restaurants": 120, "dishes": 3000}, ready)
+    check("database is seeded", (ready["restaurants"], ready["dishes"]) == (120, 3000), ready)
     check("no token is refused", http.get("/api/cart").status_code == 401)
 
     # The example from the brief
@@ -101,6 +101,26 @@ def main(http):
     preview = poor.post("/orders/preview").json()
     check("over budget needs approval", code(poor.post("/orders", confirmation_id=preview["confirmation_id"])) == "APPROVAL_REQUIRED")
     check("assistant token cannot approve", poor.post(f"/approvals/{preview['confirmation_id']}").status_code == 403)
+
+    # Live status, the usual, addresses and security
+    regular = User(http)
+    regular.post("/cart", dish_id=chicken)
+    placed = regular.post("/orders", confirmation_id=regular.post("/orders/preview").json()["confirmation_id"]).json()
+    with http.stream("GET", "/api/orders/events", headers=regular.headers) as events:
+        first = next(line for line in events.iter_lines() if line.startswith("data: "))
+    check("order status is pushed", f'"order_id":{placed["order_id"]}' in first and '"status":"PLACED"' in first)
+    again = regular.get("/usual").json()["restaurants"]
+    check("a past order is suggested", [r["dishes"][0]["dish_id"] for r in again] == [chicken])
+    far = User(http, area="Hebbal").get("/profile").json()
+    check("an area can be chosen, and city-only still works", (far["area"], regular.get("/profile").json()["area"]) == ("Hebbal", None))
+    check("a big request is refused", http.post("/api/login", content=b"x" * 100_000).status_code == 413)
+    weak = {"diet": "veg", "city": "Pune", "email": f"weak-{time.time_ns()}@example.com", "password": "password1"}
+    check("a common password is refused", code(http.post("/api/signup", json=weak)) == "WEAK_PASSWORD")
+    check("voice needs a login of the user's own", code(regular.post("/voice")) == "WEB_LOGIN_REQUIRED")
+    headers = http.get("/health").headers
+    check("security headers", headers.get("X-Content-Type-Options") == "nosniff" and "default-src 'none'" in headers.get("Content-Security-Policy", ""))
+    User(http, city="Delhi").get("/weather")
+    print("INFO  weather service:", http.get("/ready").json().get("weather"))
 
     email = f"nobody-{time.time_ns()}@example.com"
     if time.time() % 60 > 40:  # limits reset each minute, so do not start near the end of one

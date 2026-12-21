@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from agent.routes import router as chat_router
 from agent.voice import router as voice_router
+from api import weather
 from api.db import engine
 from api.errors import ServiceError
 from api.guard import Guard
@@ -54,6 +55,7 @@ def ready():
         return {
             "restaurants": conn.scalar(text("SELECT count(*) FROM restaurants")),
             "dishes": conn.scalar(text("SELECT count(*) FROM dishes")),
+            "weather": weather.last_call,
         }
 
 
