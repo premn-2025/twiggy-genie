@@ -10,6 +10,7 @@ from api.db import engine
 from api.errors import ServiceError
 from api.mcp_server import mcp, mcp_app
 from api.routes import router
+from api.table_routes import router as table_router
 
 
 @asynccontextmanager
@@ -21,6 +22,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(chat_router)
+app.include_router(table_router)
 
 
 @app.exception_handler(ServiceError)

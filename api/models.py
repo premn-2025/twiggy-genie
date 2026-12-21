@@ -172,3 +172,39 @@ class ChatSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     messages: Mapped[list] = mapped_column(default=list)
     pending: Mapped[dict | None]  # what Genie is waiting for: a yes to a preview, or an answer to its question
+
+
+class GroupTable(Base):
+    """A Safe Table: up to six people fill one order from one restaurant. The id is the random part of the invite link."""
+    __tablename__ = "group_tables"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]  # untrusted text
+    max_eta_min: Mapped[int | None]
+    restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    version: Mapped[int] = mapped_column(default=1)  # goes up on every change by anyone, which makes an open preview invalid
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    expires_at: Mapped[datetime]
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    __table_args__ = (CheckConstraint(f"diet IN {DIETS}"), CheckConstraint("budget >= 0"))
+    id: Mapped[int] = mapped_column(primary_key=True)  # also the join order
+    table_id: Mapped[str] = mapped_column(ForeignKey("group_tables.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str | None] = mapped_column(unique=True)  # empty for the host, who uses their own login
+    name: Mapped[str]  # untrusted text
+    diet: Mapped[str]
+    allergens: Mapped[list[str]] = mapped_column(default=list)
+    budget: Mapped[int]
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (CheckConstraint("quantity > 0"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    table_id: Mapped[str] = mapped_column(ForeignKey("group_tables.id", ondelete="CASCADE"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int] = mapped_column(default=1)
+    shared: Mapped[bool]  # others may join in
+    eaters: Mapped[list] = mapped_column(default=list)  # member ids. Each person adds and removes only themselves

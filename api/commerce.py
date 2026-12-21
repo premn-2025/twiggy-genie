@@ -577,6 +577,8 @@ def place_order(db, user_id: int, confirmation_id: str, second_yes: bool = False
     """second_yes is set only by Genie's code, after a separate yes to the amount. REST and MCP never pass it."""
     user, address, cart, context = load(db, user_id)
     confirmation = open_confirmation(db, user_id, confirmation_id)
+    if "table" in confirmation.snapshot:
+        raise ServiceError("INVALID_CONFIRMATION", "That preview belongs to a Safe Table. Its host can place it on the table's page.", 404)
 
     bound = (confirmation.cart_version, confirmation.profile_version, confirmation.context_version, confirmation.address_id)
     unchanged = bound == (cart.version, user.profile_version, context.version, address.id)
