@@ -6,7 +6,7 @@ The model picks dishes. Code does everything that matters for safety and money:
 - every changed cart ends in a preview card, and only a clear yes to that card places the order
 - above the budget or Rs 2,000, a second yes to the amount is needed
 
-emit(event) sends one event to the browser: text, tool, results, cart, card, order or error.
+emit(event) sends one event to the browser: text, tool, results, applied, cart, card, order or error.
 """
 import json
 import os
@@ -29,6 +29,7 @@ MAX_TOOL_CALLS = 6
 HISTORY_FOR_MODEL = 8  # messages
 HISTORY_KEPT = 60
 CHANGES_CART = {"add_to_cart", "place_order"}
+APPLIES_LIMITS = {"search_restaurants", "get_menu", "add_to_cart"}
 
 PROMPT = """You are Genie, the ordering assistant of Twiggy, a food delivery app. Use the tools to find food and fill the cart.
 
@@ -195,6 +196,9 @@ class Turn:
         if step["ok"] and name == "search_restaurants" and (result["restaurants"] or result["alternatives"] or result["hidden_count"]):
             self.reply["results"] = result  # the cards show exactly what the tool returned, never the model's words
             await self.emit({"type": "results", "results": result})
+        if step["ok"] and name in APPLIES_LIMITS:  # read after the tool ran, because a search can save a stricter limit
+            self.reply["applied"] = [limit.model_dump() for limit in await core(commerce.applied_limits, self.user_id)]
+            await self.emit({"type": "applied", "applied": self.reply["applied"]})
         if step["ok"] and name in CHANGES_CART:
             self.cart_changed = name == "add_to_cart"
             await self.send_cart()

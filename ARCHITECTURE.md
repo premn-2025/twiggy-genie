@@ -103,6 +103,7 @@ The Add button on a dish card and the Review order button also go through `/api/
 - `web/app/(app)/` has the pages behind login: Discover, chat, orders, preferences and settings. `components/AppShell.tsx` is the frame around them.
 - `web/components/` has one file for each part of the screen, such as `DishCard`, `SafetyReceipt`, `OrderReview`, `CartPanel` and `OrderTracker`. The styles are plain CSS in `web/app/styles/`.
 - Dish cards are drawn from the search tool's own result (the `results` event), never from the model's words.
+- The green labels under a reply are the limits its tools really applied. `applied_limits` in `api/commerce.py` builds them from the same `get_limits` the safety rules use, and marks the ones said in this chat.
 - When nothing fits the budget or time, the search returns the smallest change that would work. The limit is raised only if the user presses that option. Diet and allergies are never relaxed.
 - Every line of the safety receipt, with its tick or warning, is worked out by `receipt_checks` in `api/commerce.py`. The page only displays it.
 - A cart is replaced by a dish from another restaurant only after the user says so: in a dialog for the Add button, or with a yes in chat. The model cannot do it, because code drops `replace_cart` from its calls.

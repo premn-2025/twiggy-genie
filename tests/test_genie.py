@@ -118,7 +118,7 @@ class Chat:
         assert events[-1]["type"] == "done", events
         assert not self.script, "the model was called less often than expected"
         grouped = {"text": "".join(e["text"] for e in events if e["type"] == "text"), "tools": [e["name"] for e in events if e["type"] == "tool" and e["ok"] is not None]}
-        return grouped | {e["type"]: e[e["type"]] for e in events if e["type"] in ("cart", "card", "order", "limits", "results")}
+        return grouped | {e["type"]: e[e["type"]] for e in events if e["type"] in ("cart", "card", "order", "limits", "results", "applied")}
 
 
 @pytest.fixture
@@ -342,6 +342,17 @@ def test_dish_cards_are_the_search_result(chat):
     assert dishes and all(d["why"][:2] == ["Fits a veg diet", "No declared peanut"] and ("Within ₹500" in d["why"]) == (d["price"] <= 500) for d in dishes)
     assert results["hidden_count"] > 0 and results["hidden_example"]
     assert user.get("/chat")["messages"][-1]["results"] == results
+
+
+def test_applied_limits_come_from_the_profile_and_the_chat(chat):
+    user = chat(diet="eggetarian", allergens=["peanut"], budget=1000)
+    search = [call("search_restaurants", query="zed"), text("Here you go.")]
+    assert user.send("show me zed", search)["applied"] == [
+        {"label": "Eggetarian only", "from_chat": False}, {"label": "No declared peanut", "from_chat": False}, {"label": "Up to ₹1,000", "from_chat": False}]
+    applied = user.send("I am vegetarian, show me zed under 300 in 40 minutes, no soy", search)["applied"]
+    assert applied == [{"label": "Veg only", "from_chat": True}, {"label": "No declared peanut", "from_chat": False}, {"label": "No declared soy", "from_chat": True},
+                       {"label": "Up to ₹300", "from_chat": True}, {"label": "Within 40 min", "from_chat": True}]
+    assert user.get("/chat")["messages"][-1]["applied"] == applied
 
 
 def test_show_me_never_fills_the_cart(chat):

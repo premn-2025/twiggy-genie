@@ -140,6 +140,12 @@ class ChatLimits(BaseModel):
     blocking: list[str] = Field(description="Allergens we have no data on. Ordering stops until the logged-in user accepts the risk.")
 
 
+class AppliedLimit(BaseModel):
+    """One limit Genie's tools applied, for people to read."""
+    label: str
+    from_chat: bool = Field(description="True if the user said it in chat, false if it is their saved profile")
+
+
 class OrderOut(BaseModel):
     order_id: int
     status: str

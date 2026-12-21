@@ -16,8 +16,8 @@ from api.errors import ServiceError
 from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, Order, OrderingContext, OrderItem,
                         Restaurant, User)
 from api.safety import check_dish, clean
-from api.schemas import (Alternative, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, ReceiptCheck, RestaurantOut,
-                         SearchOut)
+from api.schemas import (Alternative, AppliedLimit, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, ReceiptCheck,
+                         RestaurantOut, SearchOut)
 from api.vocab import ALLERGENS, normalise_allergens
 
 WEB_URL = os.environ.get("WEB_URL", "http://localhost:3000")
@@ -210,6 +210,20 @@ def view_limits(db, user_id: int) -> ChatLimits:
     db.commit()
     return ChatLimits(blocking=safety.blocking_allergens(get_limits(user, context)), diet=context.diet, allergens=context.excluded_allergens, max_eta_min=context.max_eta_min,
                       max_total=None if context.max_total is None else context.max_total / 100)
+
+
+def applied_limits(db, user_id: int) -> list[AppliedLimit]:
+    """Every limit the safety rules use for this user right now, and whether it came from the profile or from the chat."""
+    user, _, _, context = load(db, user_id)
+    limits = get_limits(user, context)
+    diet = max(limits.diets, key=safety.STRICTNESS.index)
+    result = [] if diet == "nonveg" else [AppliedLimit(label=f"{diet.capitalize()} only", from_chat=diet != user.diet)]
+    result += [AppliedLimit(label=f"No declared {a.replace('_', ' ')}", from_chat=a not in user.allergens) for a in sorted(limits.allergens)]
+    result.append(AppliedLimit(label=f"Up to ₹{limits.max_total / 100:,.10g}", from_chat=limits.max_total < user.budget))
+    if limits.max_eta_min is not None:
+        result.append(AppliedLimit(label=f"Within {limits.max_eta_min} min", from_chat=True))
+    db.commit()
+    return result
 
 
 # --- search and menu ---
