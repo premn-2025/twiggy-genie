@@ -1,0 +1,18 @@
+# Render reads this file to create the API service.
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: python
+    plan: free
+    region: singapore
+    # The import is safe to repeat: it creates missing tables and updates existing rows.
+    buildCommand: pip install -r requirements.txt && python -m data.importer data/restaurants.json data/dishes.json
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: DATABASE_URL # typed into Render's dashboard, never stored here
+        sync: false
+      - key: WEB_URL
+        sync: false
