@@ -9,6 +9,7 @@ import { api, ApiError, Cart, ChatEvent, ChatRequest, DishButton, Limits, Messag
 function addEvent(reply: Message, event: ChatEvent): Message {
   if (event.type === "text") return { ...reply, text: event.replace ? event.text : reply.text + event.text };
   if (event.type === "results") return { ...reply, results: event.results };
+  if (event.type === "applied") return { ...reply, applied: event.applied };
   if (event.type === "card") return { ...reply, card: event.card };
   if (event.type === "order") return { ...reply, order: event.order };
   if (event.type === "tool") {

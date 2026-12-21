@@ -58,14 +58,17 @@ export type Results = {
 /** What the Add button sends. The two limits are only set when the user accepts a change to them. */
 export type DishButton = { dish_id: string; replace_cart?: boolean; max_total?: number; max_eta_min?: number };
 export type ChatRequest = { message?: string; confirm?: string; dish?: DishButton; review?: boolean };
+/** One limit the server applied. from_chat: said in this chat, not saved in the profile. */
+export type Applied = { label: string; from_chat: boolean };
 export type Step = { name: string; args: Record<string, unknown>; ok: boolean | null; summary: string };
-export type Message = { role: "user" | "assistant"; text: string; tools?: Step[]; results?: Results; card?: Card; order?: Order };
+export type Message = { role: "user" | "assistant"; text: string; tools?: Step[]; results?: Results; applied?: Applied[]; card?: Card; order?: Order };
 export type Waiting = { id: string; second_yes: boolean } | null;
 
 export type ChatEvent =
   | { type: "text"; text: string; replace?: boolean }
   | ({ type: "tool"; number: number } & Step)
   | { type: "results"; results: Results }
+  | { type: "applied"; applied: Applied[] }
   | { type: "cart"; cart: Cart }
   | { type: "card"; card: Card }
   | { type: "order"; order: Order }

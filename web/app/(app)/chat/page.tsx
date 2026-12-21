@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
@@ -13,12 +14,17 @@ const openCart = () => window.dispatchEvent(new Event("open-cart"));
 
 function Reply({ message, writing, last }: { message: Message; writing: boolean; last: boolean }) {
   const { waiting } = useApp();
-  const { text, tools, results, card, order } = message;
+  const { text, tools, results, applied, card, order } = message;
   return (
     <article className="reply">
       <Mark size={34} alive={writing} />
       <div>
         <ActivityTimeline steps={tools ?? []} writing={writing} />
+        {applied && !order && (
+          <ul className="applied" aria-label="Limits Genie applied">
+            {applied.map(({ label, from_chat }) => <li key={label}><Check aria-hidden="true" />{label}{from_chat && <small>from this chat</small>}</li>)}
+          </ul>
+        )}
         {text && <p className="said">{text}</p>}
         {results && !writing && <SearchResults results={results} folded={Boolean(card) || !last} />}
         {card && <OrderReview card={card} waiting={waiting} done={!last} onEdit={openCart} />}
@@ -27,6 +33,8 @@ function Reply({ message, writing, last }: { message: Message; writing: boolean;
     </article>
   );
 }
+
+const STARTERS = ["Show me some biryani", "Something spicy under ₹300", "A light meal in 40 minutes", "Kuch meetha dikhao"];
 
 /** Things to say next. Each one is sent as a normal message. */
 function nextWords(message: Message | undefined, secondYes: boolean): [string, string][] {
@@ -77,6 +85,7 @@ export default function ChatPage() {
         <div ref={end} className="end" />
       </div>
       <div className="say">
+        {messages.length === 0 && !busy && <div className="next starters">{STARTERS.map((text) => <button key={text} onClick={() => send({ message: text }, text)}>{text}</button>)}</div>}
         {chips.length > 0 && <div className="next">{chips.map(([label, text]) => <button key={label} onClick={() => send({ message: text }, text)}>{label}</button>)}</div>}
         <Composer focusOnLoad={messages.length === 0} placeholder={waiting ? "Say yes, or tell me what to change" : "What do you feel like eating?"} />
       </div>

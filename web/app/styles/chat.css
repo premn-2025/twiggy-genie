@@ -8,11 +8,16 @@
 .messages .mine { width: fit-content; max-width: min(78%, 520px); margin: 0 max(0px, calc((100% - 760px) / 2)) 0 auto; padding: 10px 16px; border-radius: 18px 18px 5px 18px; background: var(--espresso); color: #fff; overflow-wrap: anywhere; white-space: pre-wrap; animation: rise 200ms ease; }
 .reply { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; }
 .reply > div { display: grid; gap: 14px; }
+.applied { display: flex; flex-wrap: wrap; gap: 6px; }
+.applied li { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 99px; background: var(--green-soft); font-size: 13px; font-weight: 550; }
+.applied svg { width: 14px; height: 14px; color: var(--green); }
+.applied small { color: var(--soft); font-weight: 400; }
 .said { white-space: pre-line; overflow-wrap: anywhere; font-size: 16.5px; }
 
 .say { width: 100%; max-width: 816px; margin-inline: auto; padding: 8px 28px max(18px, env(safe-area-inset-bottom)); }
 .next, .try { display: flex; gap: 8px; }
 .next { overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.starters { justify-content: safe center; }
 .next button, .try button { flex: none; min-height: 40px; padding: 7px 15px; border-radius: 99px; font-size: 14px; font-weight: 550; animation: rise 220ms ease; }
 .composer { display: flex; align-items: flex-end; gap: 8px; padding: 7px 7px 7px 20px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--card); box-shadow: var(--shadow); cursor: text; transition: border-color var(--ease); }
 .composer:focus-within { border-color: var(--orange-dark); outline: 2px solid var(--orange-dark); outline-offset: -2px; }

@@ -12,14 +12,17 @@
 @keyframes blink { to { opacity: 0.35; } }
 
 /* The hero: words on espresso, food beside them, and the question box joining the two */
-.hero { position: relative; display: grid; grid-template-columns: 47% 53%; min-height: 390px; border-radius: 28px; background: var(--espresso); color: #fff; isolation: isolate; }
-.hero .words { display: grid; align-content: start; gap: 14px; padding: 42px 28px 130px 44px; }
+.hero { position: relative; display: grid; grid-template-columns: 47% 53%; min-height: 270px; border-radius: 28px; background: var(--espresso); color: #fff; isolation: isolate; }
+.hero .words { display: grid; align-content: start; gap: 10px; padding: 34px 28px 122px 44px; }
 .hero .words p { color: #d8d1c7; }
 .hero .words p:first-child { color: #ffb08c; font-weight: 600; }
-.hero h1 { font-size: clamp(34px, 4.1vw, 52px); line-height: 1.06; letter-spacing: -0.035em; }
+.hero h1 { font-size: clamp(30px, 3.2vw, 42px); line-height: 1.06; letter-spacing: -0.035em; }
 .hero .picture { position: relative; overflow: hidden; border-radius: 0 28px 28px 0; }
-.hero .composer { position: absolute; z-index: 1; left: 44px; right: 44px; bottom: 36px; min-height: 64px; align-items: center; color: var(--ink); border-color: transparent; box-shadow: 0 14px 34px -12px rgb(0 0 0 / 45%); }
-.try { flex-wrap: wrap; margin-top: -16px; }
+.hero .composer { position: absolute; z-index: 1; left: 44px; right: 44px; bottom: 30px; min-height: 64px; align-items: center; color: var(--ink); border-color: transparent; box-shadow: 0 14px 34px -12px rgb(0 0 0 / 45%); }
+.below { display: flex; align-items: start; justify-content: space-between; gap: 8px 20px; margin-top: -16px; }
+.try { flex-wrap: wrap; }
+.connect { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 14px; }
+.connect svg { width: 16px; height: 16px; }
 
 .cravings { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 .cravings button { position: relative; isolation: isolate; aspect-ratio: 3 / 4; align-items: flex-end; justify-content: flex-start; padding: 14px; border: 0; border-radius: 20px; overflow: hidden; background: var(--espresso); color: #fff; text-align: left; font: 700 16px/1.2 var(--heading), sans-serif; }
@@ -100,11 +103,12 @@
 }
 @media (max-width: 760px) {
   .discover { padding: 14px 16px 32px; gap: 28px; }
-  .hero { grid-template: auto 200px / 1fr; min-height: 0; border-radius: var(--r-l); }
-  .hero .words { gap: 10px; padding: 24px 22px 18px; }
+  .hero { grid-template: auto 132px / 1fr; min-height: 0; border-radius: var(--r-l); }
+  .hero .words { gap: 6px; padding: 20px 22px 14px; }
   .hero .picture { border-radius: 0 0 var(--r-l) var(--r-l); }
   .hero .composer { left: 14px; right: 14px; bottom: 14px; padding-left: 16px; }
-  .try { flex-wrap: nowrap; overflow-x: auto; margin: -14px -16px 0; padding: 2px 16px; scrollbar-width: none; }
+  .below { flex-direction: column; margin-top: -14px; }
+  .try { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 32px); margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; }
   .page { padding: 22px 16px 40px; }
   .orders a { gap: 12px; }
   .orders .thumb { width: 56px; height: 56px; }

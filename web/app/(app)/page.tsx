@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Plug } from "lucide-react";
 import Composer from "@/components/Composer";
 import { differentDishes, DishRow, DishSkeletons, Pick, picks } from "@/components/DishCard";
 import { statusName } from "@/components/OrderTracker";
@@ -69,13 +69,15 @@ export default function Discover() {
         <div className="words">
           <p>{now.greeting}</p>
           <h1>What are you craving today?</h1>
-          <p>Tell Genie what you feel like eating. We&apos;ll find something that fits your taste, budget and dietary needs.</p>
         </div>
         <div className="picture"><Image src="/food/hero.webp" alt="" fill priority sizes="(max-width: 760px) 100vw, 55vw" /></div>
-        <Composer placeholder="Something spicy under ₹300, no peanuts..." />
+        <Composer placeholder="Something spicy under ₹300..." />
       </section>
-      <div className="try">
-        {TRY.map((text) => <button key={text} disabled={busy} onClick={() => send({ message: text }, text)}>{text}</button>)}
+      <div className="below">
+        <div className="try">
+          {TRY.map((text) => <button key={text} disabled={busy} onClick={() => send({ message: text }, text)}>{text}</button>)}
+        </div>
+        <Link className="connect" href="/settings#connect"><Plug aria-hidden="true" />Connect your AI assistant</Link>
       </div>
 
       <section>

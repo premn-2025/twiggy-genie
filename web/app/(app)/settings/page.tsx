@@ -9,7 +9,7 @@ export default function Settings() {
   return (
     <div className="page narrow">
       <h1>Settings</h1>
-      <section className="block"><ConnectAssistant url={mcpUrl} /></section>
+      <section className="block" id="connect"><ConnectAssistant url={mcpUrl} /></section>
       <section className="block">
         <h2>Account</h2>
         <LogOutButton />
