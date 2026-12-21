@@ -41,6 +41,7 @@ PROMPT = """You are Genie, the ordering assistant of Twiggy, a food delivery app
 - Only mention dishes a tool returned, and only say you did something if a tool did it. Do not add a different kind of dish without asking.
 - If the search says no dish matches every word, tell the user and ask before choosing a near match.
 - If the user then tells you to pick the closest match, search again with an empty query and the same price and time limits, and add the best result. Say how it differs from what they asked for.
+- Never say a dish is safe or free of an allergen. Say it declares none.
 - If a tool says UNTRACKED_ALLERGEN, stop. Say we have no data on that allergen, and that only the button in the cart panel lets them accept the risk.
 - For a dish from another restaurant, just add it. The app asks the user before it replaces their cart.
 - To change a dish, use replace_dish_id with a dish from the same restaurant (get_menu). "Less spicy" means a lower spice number than the current dish.
@@ -385,6 +386,8 @@ async def decide_turn(turn: Turn, mcp, history, pending, message, confirm_id):
     if turn.replacement:
         await turn.ask_to_replace()
     elif turn.cart_changed:
+        if free_of := decide.claims_free_of(turn.reply["text"]):
+            await turn.say(f"To be exact, the restaurant declares no {', '.join(free_of).replace('_', ' ')} in it. Kitchens can still have traces.")
         if (await core(commerce.view_cart, turn.user_id)).items:
             await turn.preview()
     elif decide.claims_cart_change(turn.reply["text"]):

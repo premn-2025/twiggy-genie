@@ -51,6 +51,14 @@ def only_looking(text: str) -> bool:
     return bool(re.search(r"\b(?:show|options|dikhao)\b", text)) and not re.search(r"\b(?:add|order|buy|get me|mangao)\b", text)
 
 
+def claims_free_of(text: str) -> list[str]:
+    """The allergens a reply says a dish is free of, such as "gluten-free" or "free of nuts". Our data can only say "none declared"."""
+    text = text.lower()
+    before = re.findall(r"(\w+(?: nut)?)[\s\-‐-―]free\b", text)
+    after = re.findall(r"\bfree (?:of|from) (\w+(?: nuts?)?)", text)
+    return sorted({a for phrase in before + after for a in match(words(phrase))[0]})
+
+
 def claims_cart_change(text: str) -> bool:
     """True if a reply says the cart was changed: "Added the biryani", "I've swapped it", "add kar diya"."""
     did = r"(?:added|removed|swapped|replaced|updated|changed)"

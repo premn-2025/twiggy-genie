@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from agent import llm
-from agent.decide import Limits, claims_cart_change, is_vague, is_yes, only_looking, quantity_only, read_limits
+from agent.decide import Limits, claims_cart_change, claims_free_of, is_vague, is_yes, only_looking, quantity_only, read_limits
 from api.db import SessionLocal
 from api.models import Restaurant
 
@@ -67,6 +67,13 @@ def test_only_looking(text, expected):
     ("I haven't added anything yet.", False), ("Here are some biryanis to pick from.", False), ("Nothing was added.", False)])
 def test_claims_cart_change(text, expected):
     assert claims_cart_change(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("I've added Medu Vada, which is gluten-free.", ["gluten"]), ("It is soy‑free.", ["soy"]), ("It is free from peanuts.", ["peanut"]),
+    ("Delivery is free.", []), ("It declares no gluten.", [])])
+def test_claims_free_of(text, expected):
+    assert claims_free_of(text) == expected
 
 
 # --- whole turns ---
@@ -341,6 +348,11 @@ def test_show_me_never_fills_the_cart(chat):
     user = chat()
     reply = user.send("show me plain", [call("add_to_cart", dish_id="plain"), text("Here you go.")])
     assert "add_to_cart" not in reply["tools"] and user.get("/cart")["items"] == []
+
+
+def test_genie_cannot_promise_a_dish_is_free_of_an_allergen(chat):
+    reply = chat(allergens=["gluten"]).send("rice", [call("add_to_cart", dish_id="plain"), text("Added a gluten-free rice.")])
+    assert "the restaurant declares no gluten in it" in reply["text"]
 
 
 def test_genie_cannot_claim_a_cart_change_that_did_not_happen(chat):
