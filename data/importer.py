@@ -26,8 +26,10 @@ from api.vocab import ALLERGENS, normalise_allergens
 # Public on purpose: reviewers use these on the live site. They hold no real data.
 TEST_PASSWORD = "twiggy-test-2026"
 TEST_USERS = [
-    Signup(email="veg@example.com", password=TEST_PASSWORD, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500),
-    Signup(email="nonveg@example.com", password=TEST_PASSWORD, diet="nonveg", allergens=["shellfish"], city="Chennai", budget=600),
+    Signup(email="veg@example.com", password=TEST_PASSWORD, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500,
+           area="Indiranagar", address="Test address"),
+    Signup(email="nonveg@example.com", password=TEST_PASSWORD, diet="nonveg", allergens=["shellfish"], city="Chennai", budget=600,
+           area="Adyar", address="Test address"),
 ]
 
 
@@ -125,6 +127,7 @@ def import_files(restaurants_path: Path, dishes_path: Path, engine=engine):
     with engine.begin() as conn:
         # create_all never changes a table that exists, so columns added later are listed here.
         conn.execute(text("ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS pending JSONB"))
+        conn.execute(text("ALTER TABLE addresses ADD COLUMN IF NOT EXISTS area VARCHAR, ADD COLUMN IF NOT EXISTS line VARCHAR"))
         upsert(conn, Restaurant, restaurants)
         upsert(conn, Dish, dishes)
     return len(restaurants), len(dishes), errors

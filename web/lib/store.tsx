@@ -81,6 +81,24 @@ function useAppState() {
     setLimits(newLimits);
   };
 
+  // Follow orders on their way. The server pushes every new status over one connection, and the browser reconnects by itself.
+  const updateOrder = useCallback((order: Order) => setOrders((old) => old.map((o) => (o.order_id === order.order_id ? order : o))), []);
+  const following = orders.some(isActive);
+  useEffect(() => {
+    if (!following) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const source = new EventSource("/api/orders/events");
+    source.onmessage = (event) => updateOrder(JSON.parse(event.data));
+    source.onerror = () => {
+      // "Closed" means the server refused and the browser gave up. Ask the ordinary way instead.
+      if (source.readyState === EventSource.CLOSED) timer ??= setInterval(() => api<Order[]>("/orders").then((all) => all.forEach(updateOrder), () => {}), 5000);
+    };
+    return () => {
+      source.close();
+      clearInterval(timer);
+    };
+  }, [following, updateOrder]);
+
   /** Sends a message or a button press to Genie. shown is what the user's bubble says. */
   async function send(request: ChatRequest, shown: string) {
     if (busy) return;
@@ -154,7 +172,7 @@ function useAppState() {
     clearLimits: () => change(() => api("/limits/reset", "POST", {})),
     acceptRisk: (allergens: string[]) => change(() => api("/profile/accept-untracked-allergens", "POST", { allergens, understood: true })),
     saveProfile: (data: Profile) => change(async () => setProfile(await api<Profile>("/profile", "PUT", data))),
-    updateOrder: useCallback((order: Order) => setOrders((old) => old.map((o) => (o.order_id === order.order_id ? order : o))), []),
+    updateOrder,
     async newChat() {
       if (busy) return;
       try {

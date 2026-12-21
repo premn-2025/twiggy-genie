@@ -264,6 +264,27 @@ class Turn:
         else:
             await self.preview()
 
+    async def usual(self):
+        """"My usual": code looks through the past orders, so no model is needed. It suggests, and adds only after a yes."""
+        result = (await core(commerce.usual, self.user_id)).model_dump(mode="json")
+        if not result["restaurants"]:
+            await self.say(result["message"])
+            return
+        self.reply["results"] = result
+        await self.emit({"type": "results", "results": result})
+        first = result["restaurants"][0]
+        dish = first["dishes"][0]
+        often = dish["why"][0] != "Ordered once before"
+        if self.hinglish:
+            text = f"{'Aapka usual' if often else 'Pichhli baar aapne liya tha'}: {first['name']} se {dish['name']}, {rupees(dish['price'])}. "
+        else:
+            text = f"{'Your usual is' if often else 'Last time you had'} {dish['name']} from {first['name']}, {rupees(dish['price'])}. "
+        if (await core(commerce.view_cart, self.user_id)).items:  # adding could empty the cart, and the card's button asks about that
+            await self.say(text + ("Add karne ke liye card par Add dabaiye." if self.hinglish else "Tap Add on the card if you want it."))
+            return
+        self.pending = {"kind": "replace", "args": {"dish_id": dish["dish_id"]}}  # a yes adds it and shows the preview
+        await self.say(text + ("Add kar doon?" if self.hinglish else "Shall I add it?"))
+
     async def ask_to_replace(self):
         """The dish is from another restaurant. Say what would be lost, and wait for a yes."""
         cart = await core(commerce.view_cart, self.user_id)
@@ -396,6 +417,9 @@ async def decide_turn(turn: Turn, mcp, history, pending, message, confirm_id, vo
         await core(commerce.note_limits, turn.user_id, limits.diet, limits.allergens, limits.max_total, limits.max_eta_min)
         await turn.emit({"type": "limits", "limits": (await core(commerce.view_limits, turn.user_id)).model_dump()})
 
+    if decide.wants_usual(message):
+        await turn.usual()
+        return
     number = decide.quantity_only(message)
     if number is not None:
         await turn.set_quantity(number)

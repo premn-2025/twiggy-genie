@@ -12,6 +12,8 @@ class Profile(BaseModel):
     diet: Diet
     allergens: Allergens = []
     city: str = Field(min_length=1, max_length=60)
+    area: str | None = Field(default=None, max_length=60, description="A name from areas.py. Without one, delivery times use the city centre")
+    address: str = Field(default="", max_length=200, description="Flat, street and landmark, for the rider. Never sent to a model")
     # The sample intents leave budget out. Orders above 2,000 always need approval, so that is the natural default.
     budget: float = Field(default=2000, ge=0, le=100000, description="Usual limit for one order, in rupees")
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, LogOut, MapPin, MessageCircle, ReceiptText, Settings, ShoppingBag, SlidersHorizontal, SquarePen, Users, WifiOff } from "lucide-react";
-import { rupees, words } from "@/lib/api";
+import { placeName, rupees, words } from "@/lib/api";
 import { cartCount, useApp } from "@/lib/store";
 import { Logo, Mark } from "./Brand";
 import ReplaceCart from "./ReplaceCart";
@@ -80,8 +80,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <header className="topbar">
         <Link href="/" className="home" aria-label="Twiggy Genie home"><Mark size={34} /></Link>
-        <Link href="/preferences" className="place" aria-label={`Delivering to ${profile!.city}. Change`}>
-          <MapPin aria-hidden="true" /><span><small>Delivering to</small><b>{profile!.city}</b></span>
+        <Link href="/preferences" className="place" aria-label={`Delivering to ${placeName(profile!)}, ${profile!.city}. Change`}>
+          <MapPin aria-hidden="true" /><span><small>Delivering to</small><b>{placeName(profile!)}</b></span>
         </Link>
         <Link href="/preferences" className="chips" aria-label="Your food preferences. Change">
           <span>{rules.diet === "nonveg" ? "Eats everything" : rules.diet === "eggetarian" ? "Veg and egg" : rules.diet === "jain" ? "Jain" : "Vegetarian"}</span>

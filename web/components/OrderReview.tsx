@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Clock, Pencil, Store } from "lucide-react";
-import { Card, istTime, rupees, Waiting } from "@/lib/api";
+import { Clock, MapPin, Pencil, Store } from "lucide-react";
+import { Card, istTime, placeName, rupees, Waiting } from "@/lib/api";
 import { useApp } from "@/lib/store";
 import FoodImage from "./FoodImage";
 import SafetyReceipt from "./SafetyReceipt";
@@ -36,7 +36,7 @@ export function useExpired(at: string) {
 }
 
 export default function OrderReview({ card, waiting, done, onEdit }: { card: Card; waiting: Waiting; done: boolean; onEdit: () => void }) {
-  const { send, busy } = useApp();
+  const { send, busy, profile } = useApp();
   const expired = useExpired(card.expires_at);
   const current = waiting?.id === card.confirmation_id;
   if (!current && !busy) return <p className="oldCard">{card.cart.restaurant}, {rupees(card.cart.total)}: {done ? "this preview was used" : "this preview is no longer current"}</p>;
@@ -44,7 +44,7 @@ export default function OrderReview({ card, waiting, done, onEdit }: { card: Car
     <section className="review" aria-label="Review your order">
       <header>
         <h3>Review your order</h3>
-        <p><span><Store aria-hidden="true" />{card.cart.restaurant}</span><span><Clock aria-hidden="true" />About {card.receipt.eta_min} min</span></p>
+        <p><span><Store aria-hidden="true" />{card.cart.restaurant}</span><span><Clock aria-hidden="true" />About {card.receipt.eta_min} min</span><span><MapPin aria-hidden="true" />To {[profile!.address, placeName(profile!)].filter(Boolean).join(", ")}</span></p>
       </header>
       <Bill cart={card.cart} photos />
       <SafetyReceipt receipt={card.receipt} />

@@ -76,7 +76,8 @@ label { font-weight: 600; font-size: 14px; }
 .fields > input, .fields > .pair, .fields > fieldset, .fields [data-step] > input { margin-bottom: 14px; }
 .fields [data-step] { display: grid; gap: 8px; }
 .fields #other { margin-bottom: 0; }
-#other-note { margin-bottom: 14px; }
+#other-note, #area-note { margin-bottom: 14px; }
+.fields #address { margin-bottom: 0; }
 .secret { position: relative; margin-bottom: 14px; }
 .secret input { padding-right: 54px; }
 .secret .icon { position: absolute; top: 3px; right: 4px; color: var(--soft); }

@@ -19,6 +19,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from api import clock
+from api.areas import AREAS
 from api.db import SessionLocal
 from api.errors import ServiceError
 from api.models import Address, ApiToken, Cart, OrderingContext, Restaurant, User
@@ -70,13 +71,26 @@ def city_centre(db, city: str):
     return row
 
 
-def create_user(db, profile: Profile, email: str, password_hash: str | None, is_eval: bool) -> User:
+def find_place(db, profile: Profile) -> dict:
+    """The address columns for a profile: the chosen area, or the city centre if there is none."""
     city, lat, lng = city_centre(db, profile.city)
+    area = None
+    if profile.area:
+        areas = AREAS.get(city, {})
+        area = next((name for name in areas if name.lower() == profile.area.strip().lower()), None)
+        if area is None:
+            raise ServiceError("UNKNOWN_AREA", f"We don't know that area. Areas in {city}: {', '.join(areas) or 'none listed'}.", 422)
+        lat, lng = areas[area]
+    return {"city": city, "area": area, "line": " ".join(profile.address.split()), "lat": lat, "lng": lng}
+
+
+def create_user(db, profile: Profile, email: str, password_hash: str | None, is_eval: bool) -> User:
+    place = find_place(db, profile)
     user = User(email=email, password_hash=password_hash, is_eval=is_eval, diet=profile.diet,
                 allergens=normalise_allergens(profile.allergens), budget=round(profile.budget * 100))
     db.add(user)
     db.flush()  # gives user.id
-    db.add_all([Address(user_id=user.id, city=city, lat=lat, lng=lng), Cart(user_id=user.id), OrderingContext(user_id=user.id)])
+    db.add_all([Address(user_id=user.id, **place), Cart(user_id=user.id), OrderingContext(user_id=user.id)])
     return user
 
 

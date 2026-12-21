@@ -23,7 +23,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 
 | Table | Purpose |
 |---|---|
-| `users`, `addresses` | Profile: diet, allergens, budget, city |
+| `users`, `addresses` | Profile: diet, allergens, budget, and the delivery address with its coordinates |
 | `api_tokens` | SHA-256 hash of each token, and its kind: `web` or `mcp` |
 | `restaurants`, `dishes` | The catalogue |
 | `carts`, `cart_items` | One cart per user, from one restaurant. `version` goes up on every change |
@@ -108,7 +108,7 @@ The Add button on a dish card and the Review order button also go through `/api/
 - When nothing fits the budget or time, the search returns the smallest change that would work. The limit is raised only if the user presses that option. Diet and allergies are never relaxed.
 - Every line of the safety receipt, with its tick or warning, is worked out by `receipt_checks` in `api/commerce.py`. The page only displays it.
 - A cart is replaced by a dish from another restaurant only after the user says so: in a dialog for the Add button, or with a yes in chat. The model cannot do it, because code drops `replace_cart` from its calls.
-- The order tracker asks the API for the status every 5 seconds.
+- Order status is pushed. While an order is on its way, `lib/store.tsx` holds one `EventSource` open to `/api/orders/events`, and every tracker on the page updates from it. The server ends each stream after 50 seconds, because the web app's host cuts any request at 60. The browser then reconnects by itself, and the first message of a stream repeats every status, so none is missed.
 - `/approve/[id]` is where an outside assistant sends the user for the extra approval.
 - The API sends times in IST with their offset, and the pages always show IST, wherever the browser is.
 
@@ -134,6 +134,13 @@ What it does not cover:
 - Sign-up says when an email already has an account. Hiding that needs email verification, which we do not have.
 - Rate limits are per server and reset when it restarts.
 - Anyone with a Safe Table link can join that table until it is full or closes.
+
+## Delivery address and past orders
+
+- `api/areas.py` lists 12 areas for each city, with coordinates. `find_place` in `api/auth.py` turns a profile into a point: the area's, or the city centre. The delivery time is the longest cooking time plus the distance at 20 km/h.
+- A changed address makes an open preview invalid, because its delivery time may be wrong.
+- The street address is never given to a model or to an outside assistant.
+- `usual` in `api/commerce.py` counts the user's own past orders, without cancelled ones and Safe Table ones, and runs `check_dish`, the budget, the time limit and the opening status on each. In chat, code recognises "my usual" and answers without a model. It suggests, and a yes only adds the dish: the order still needs its own confirmation.
 
 ## Trade-offs
 
@@ -195,3 +202,5 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | Password rules are checked by `check_password` in `api/auth.py`, at sign-up and at a change, but not at login, so older accounts still work. Common passwords come from the UK NCSC's public list, in `api/common_passwords.txt` |
 | 21 Dec 2026 | Changing the password logs out every other token of that account, assistants included. The shared test logins refuse the change, or one visitor could lock out the rest |
 | 21 Dec 2026 | Pages are rendered for each view instead of in advance, because a page built in advance cannot carry a fresh CSP nonce |
+| 21 Dec 2026 | People pick an area from a list instead of us looking up their address, so nobody's address goes to a map service. The cost is a less exact delivery time |
+| 21 Dec 2026 | Order status is pushed over server-sent events instead of asked for every 5 seconds. It needs one connection for all orders, and the browser reconnects by itself |

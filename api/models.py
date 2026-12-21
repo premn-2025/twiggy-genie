@@ -44,7 +44,9 @@ class Address(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     label: Mapped[str] = mapped_column(default="Home")
     city: Mapped[str]
-    lat: Mapped[float]
+    area: Mapped[str | None]
+    line: Mapped[str | None]  # flat, street and landmark
+    lat: Mapped[float]  # the middle of the area, or of the city if there is no area
     lng: Mapped[float]
 
 

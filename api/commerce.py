@@ -8,12 +8,12 @@ import re
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from api import clock, safety
-from api.auth import city_centre
+from api.auth import find_place
 from api.errors import ServiceError
-from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, Order, OrderingContext, OrderItem,
+from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, GroupTable, Order, OrderingContext, OrderItem,
                         Restaurant, User)
 from api.safety import check_dish, clean
 from api.schemas import (Alternative, AppliedLimit, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, ReceiptCheck,
@@ -144,14 +144,15 @@ def cart_out(db, cart: Cart, address: Address, limits: safety.Limits) -> CartOut
 
 def get_profile(db, user_id: int) -> Profile:
     user, address = db.get(User, user_id), get_address(db, user_id)
-    return Profile(diet=user.diet, allergens=user.allergens, city=address.city, budget=user.budget / 100)
+    return Profile(diet=user.diet, allergens=user.allergens, city=address.city, area=address.area, address=address.line or "", budget=user.budget / 100)
 
 
 def update_profile(db, user_id: int, data: Profile) -> Profile:
     user, address = lock_user(db, user_id), get_address(db, user_id)
     user.diet, user.allergens, user.budget = data.diet, normalise_allergens(data.allergens), round(data.budget * 100)
     user.accepted_untracked = [a for a in user.accepted_untracked if a in user.allergens]
-    address.city, address.lat, address.lng = city_centre(db, data.city)
+    for column, value in find_place(db, data).items():
+        setattr(address, column, value)
     user.profile_version += 1  # makes any open preview invalid
     db.commit()
     return get_profile(db, user_id)
@@ -362,6 +363,45 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         alternatives = []
     return SearchOut(restaurants=[r for _, r in found[:5]], message=message, alternatives=alternatives,
                      hidden_count=len(hidden) if words else 0, hidden_example=hidden[0] if hidden and words else "")
+
+
+def usual(db, user_id: int) -> SearchOut:
+    """Up to 3 dishes the user ordered before, most often first. Each must pass every check again today.
+
+    Cancelled orders do not count, and neither do Safe Table orders, because other people chose those dishes.
+    """
+    user, address, _, context = load(db, user_id)
+    limits = get_limits(user, context)
+    db.commit()
+    if words := safety.blocking_allergens(limits):
+        return SearchOut(restaurants=[], message=untracked_warning(words))
+    shared = select(GroupTable.order_id).where(GroupTable.order_id.is_not(None))
+    times = func.count(OrderItem.order_id.distinct())
+    rows = db.execute(select(Dish, Restaurant, times).join(OrderItem, OrderItem.dish_id == Dish.id).join(Order, Order.id == OrderItem.order_id)
+                      .join(Restaurant, Restaurant.id == Dish.restaurant_id)
+                      .where(Order.user_id == user_id, Order.cancelled_at.is_(None), Order.id.not_in(shared), Restaurant.city == address.city)
+                      .group_by(Dish.id, Restaurant.id).order_by(times.desc(), func.max(Order.id).desc())).all()
+    found, problems = [], []
+    for dish, restaurant, count in rows:
+        out = dish_out(dish, restaurant, address)
+        problem = check_dish(dish, limits)
+        if problem is None and not safety.is_open(restaurant, clock.now()):
+            problem = f"is from {clean(restaurant.name)}, which is closed right now"
+        if problem is None and dish.price + restaurant.delivery_fee > limits.max_total:
+            problem = f"costs more than your ₹{limits.max_total / 100:,.10g} limit"
+        if problem is None and limits.max_eta_min is not None and out.eta_min > limits.max_eta_min:
+            problem = f"takes {out.eta_min} minutes, over your limit of {limits.max_eta_min}"
+        if problem:
+            problems.append(f"{out.name} {problem}.")
+            continue
+        out.why = [f"Ordered {count} times" if count > 1 else "Ordered once before",
+                   *why_it_fits(out, limits, limits.max_total / 100, limits.max_eta_min, spicy=False)]
+        found.append(RestaurantOut(restaurant_id=restaurant.id, name=clean(restaurant.name), cuisines=restaurant.cuisines, rating=restaurant.rating,
+                                   open_now=True, delivery_fee=restaurant.delivery_fee / 100, dishes=[out]))
+    message = ""
+    if not found:
+        message = f"Nothing you ordered before fits right now. {problems[0]}" if problems else "You haven't ordered anything here yet, so I don't know your usual."
+    return SearchOut(restaurants=found[:3], message=message)
 
 
 def get_menu(db, user_id: int, restaurant_id: str, max_price: float | None = None, max_spice: int = safety.MAX_SPICE) -> MenuOut:
@@ -653,6 +693,14 @@ def list_orders(db, user_id: int) -> list[OrderOut]:
     """The user's latest orders, newest first."""
     orders = db.scalars(select(Order).where(Order.user_id == user_id).order_by(Order.id.desc()).limit(20))
     return [order_out(db, order) for order in orders]
+
+
+def changed_orders(db, user_id: int, seen: dict[int, str]) -> list[OrderOut]:
+    """The latest orders whose status is not the one in `seen`, which is updated. For following orders live."""
+    orders = db.scalars(select(Order).where(Order.user_id == user_id).order_by(Order.id.desc()).limit(20)).all()
+    changed = [order for order in orders if seen.get(order.id) != order_status(order)]
+    seen.update({order.id: order_status(order) for order in orders})
+    return [order_out(db, order) for order in changed]
 
 
 def cancel_order(db, user_id: int, order_id: int) -> OrderOut:

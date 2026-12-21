@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { api, rupees, words } from "@/lib/api";
+import { api, placeName, rupees, words } from "@/lib/api";
 import { useApp } from "@/lib/store";
 
 export default function StartTable() {
@@ -32,7 +32,7 @@ export default function StartTable() {
     }
   }
 
-  const { diet, allergens, budget, city } = profile!;
+  const { diet, allergens, budget } = profile!;
   return (
     <div className="page narrow">
       <h1>Safe Table</h1>
@@ -48,7 +48,7 @@ export default function StartTable() {
           <option value="0">Any time</option><option value="30">Within 30 minutes</option><option value="45">Within 45 minutes</option><option value="60">Within 60 minutes</option>
         </select>
         <p className="fine">
-          Delivery is to {city}. Your saved limits apply to your own dishes: {diet === "nonveg" ? "eats everything" : diet}, {allergens.length ? `no ${words(allergens)}` : "no allergies"}, up to {rupees(budget)}. You can change them at the table.
+          Delivery is to {placeName(profile!)}. Your saved limits apply to your own dishes: {diet === "nonveg" ? "eats everything" : diet}, {allergens.length ? `no ${words(allergens)}` : "no allergies"}, up to {rupees(budget)}. You can change them at the table.
         </p>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="primary wide" disabled={busy}>{busy ? "Setting the table" : "Start the table"}</button>

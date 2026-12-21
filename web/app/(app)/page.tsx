@@ -37,11 +37,21 @@ export default function Discover() {
   const { send, busy, profile, orders, limits } = useApp();
   const now = forNow(hourInIndia());
   const [found, setFound] = useState<{ title: string; dishes: Pick[]; weather?: Weather } | null>(null);
+  const [usual, setUsual] = useState<Pick[]>([]);
   const [failed, setFailed] = useState("");
   const [attempt, setAttempt] = useState(0);
   const active = orders.find(isActive);
   const blocked = Boolean(limits?.blocking.length);
   const key = JSON.stringify([profile, limits]);
+
+  // Dishes from past orders. The server checks each one again against today's limits.
+  useEffect(() => {
+    let gone = false;
+    api<Results>("/usual").then((results) => !gone && setUsual(picks(results)), () => {}); // only an extra
+    return () => {
+      gone = true;
+    };
+  }, [key, orders.length]);
 
   // Real dishes from this city that pass the same safety checks as a search in chat.
   useEffect(() => {
@@ -103,6 +113,14 @@ export default function Discover() {
           ))}
         </div>
       </section>
+
+      {usual.length > 0 && (
+        <section>
+          <h2>{usual[0].why[0] === "Ordered once before" ? "Order again" : "Your usual"}</h2>
+          <p className="sub">From your past orders, checked again just now.</p>
+          <DishRow dishes={usual} />
+        </section>
+      )}
 
       {blocked && (
         <section className="notice">

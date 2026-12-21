@@ -1,6 +1,6 @@
 "use client";
-// Follows one order. The statuses and times come from the API, which is asked every few seconds until the order ends.
-import { useEffect, useState } from "react";
+// One order's progress. lib/store.tsx receives each new status from the server and passes it on through `orders`.
+import { useState } from "react";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { api, istTime, Order } from "@/lib/api";
@@ -23,14 +23,6 @@ export default function OrderTracker({ order: first, full = false }: { order: Or
   const [problem, setProblem] = useState("");
   const active = isActive(order);
   const { order_id } = order;
-
-  useEffect(() => {
-    if (!active) return;
-    const update = () => api<Order>(`/orders/${order_id}`).then((o) => { updateOrder(o); setProblem(""); }, () => setProblem("We can't reach the server. Trying again."));
-    update();
-    const timer = setInterval(update, 5000);
-    return () => clearInterval(timer);
-  }, [active, order_id, updateOrder]);
 
   async function cancel() {
     try {

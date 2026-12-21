@@ -54,7 +54,7 @@ function nextWords(message: Message | undefined, secondYes: boolean): [string, s
 }
 
 export default function ChatPage() {
-  const { messages, waiting, busy, error, send, profile } = useApp();
+  const { messages, waiting, busy, error, send, profile, orders } = useApp();
   const end = useRef<HTMLDivElement>(null);
   const loaded = useRef(false);
 
@@ -85,7 +85,7 @@ export default function ChatPage() {
         <div ref={end} className="end" />
       </div>
       <div className="say">
-        {messages.length === 0 && !busy && <div className="next starters">{STARTERS.map((text) => <button key={text} onClick={() => send({ message: text }, text)}>{text}</button>)}</div>}
+        {messages.length === 0 && !busy && <div className="next starters">{[...(orders.length ? ["My usual"] : []), ...STARTERS].map((text) => <button key={text} onClick={() => send({ message: text }, text)}>{text}</button>)}</div>}
         {chips.length > 0 && <div className="next">{chips.map(([label, text]) => <button key={label} onClick={() => send({ message: text }, text)}>{label}</button>)}</div>}
         <Composer focusOnLoad={messages.length === 0} placeholder={waiting ? "Say yes, or tell me what to change" : "What do you feel like eating?"} />
       </div>

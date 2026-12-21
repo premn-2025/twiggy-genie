@@ -46,15 +46,15 @@ What we assume where the dataset is silent:
 - **Delivery fee:** ₹0, because there is no fee in the data.
 - **Empty allergen list:** means "none declared". The receipt says so, and warns about traces.
 - **Opening hours:** only `is_open: false` stops orders. Set `ENFORCE_OPEN_HOURS=true` to check `open_hours` too.
-- **Address:** a user's address is the centre of their city's restaurants.
+- **Address:** people choose one of 12 areas in their city, and delivery times use the middle of it. Without an area, as with eval tokens, they use the centre of the city's restaurants. The street address is kept for the rider, and does not change the time.
 - **No budget given:** ₹2,000.
 
 ## Test logins
 
 | Email | Password | Profile |
 |---|---|---|
-| `veg@example.com` | `twiggy-test-2026` | Veg, peanut allergy, Bengaluru, ₹500 |
-| `nonveg@example.com` | `twiggy-test-2026` | Eats everything, shellfish allergy, Chennai, ₹600 |
+| `veg@example.com` | `twiggy-test-2026` | Veg, peanut allergy, Indiranagar in Bengaluru, ₹500 |
+| `nonveg@example.com` | `twiggy-test-2026` | Eats everything, shellfish allergy, Adyar in Chennai, ₹600 |
 
 These accounts are shared, so someone else may have left a cart or an order in them. Their password can't be changed. For a clean start, sign up: any email works and none is sent. The data importer creates both accounts, and puts their profiles back to the table above each time it runs.
 
@@ -109,15 +109,15 @@ The API, the MCP server, Genie and the web app are all deployed.
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | Done: sign-up, login, password change and a food preferences page with editable allergies. New passwords need 8 characters, a letter and a number, and can't be a common one or contain the name in the email |
+| M1 Auth and profile | Done: sign-up, login, password change and a food preferences page with editable allergies. A delivery address, given at sign-up and in the preferences, sets the delivery time. New passwords need 8 characters, a letter and a number, and can't be a common one or contain the name in the email |
 | M2 Commerce API | Done |
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
 | M4 Genie agent | Done: streaming chat, live cart, dish cards, and a confirmation before every order |
 | M5 Guardrails | Done in the commerce core. Genie's own rules are in `agent/decide.py` and `agent/genie.py` |
 | M6 Evals | Done. `evals/run.py` runs all 40 official intents and our own cases. Results below |
 | G1 Streaming and tool trace | Done |
-| G2 Preference memory | Partly: diet, allergies, city and budget are saved in the profile. Genie does not learn from past orders |
-| G3 Live tracking in chat | Done. The stages move faster than a real delivery, and the app says so |
+| G2 Preference memory | Done: diet, allergies, address and budget are saved in the profile, and "my usual" suggests dishes from past orders, on Discover and in chat. Each is checked again against today's diet, allergies, budget and opening status |
+| G3 Live tracking in chat | Done. The server pushes each new status into the chat over server-sent events. The stages move faster than a real delivery, and the app says so |
 | Hinglish | Done. Limits, allergies, quantities and a yes are read by code in Hinglish and common Hindi-script words, and Genie answers in Hinglish |
 | Voice | Speech becomes text in the message box, in English, Hinglish or Hindi, and can be edited before sending. A spoken "yes" never places an order: that needs a tap on Confirm. The browser records for up to a minute, pauses included, and our server sends the recording to Whisper on Groq. We do not store audio; Groq may keep it for up to 30 days to look into errors or misuse. Each person gets 5 recordings a minute and 30 a day, and Groq's free limit is about 100 a day for each of two Whisper models, shared by everyone |
 | Group orders (Safe Table) | Done. The host shares a link, up to six people join without an account, and each dish is checked against the limits of whoever eats it. Shared dishes and the delivery fee are split to the paisa, and only the host can order. Nobody sees another person's diet, allergies or budget |
@@ -161,6 +161,10 @@ Every conversation, tool call and time is in [evals/results.json](evals/results.
 ## Photos
 
 The dataset has no pictures. The photos in `web/public/food/` come from Wikimedia Commons, under Creative Commons licences or in the public domain. They were cropped, resized and slightly colour-adjusted. They show the kind of dish, not the restaurant's own plate, and the app says so. Authors and licences are in `web/lib/photo-credits.json` and on the Settings page.
+
+## Map data
+
+The area coordinates in `api/areas.py` come from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, under the Open Database License. They were looked up once, by area name.
 
 ## AI usage log
 

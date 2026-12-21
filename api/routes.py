@@ -1,11 +1,16 @@
 """REST routes. Each one reads the token, calls one service function, and returns its result."""
+import asyncio
+import time
 from typing import Annotated, Literal
 
+import anyio.to_thread
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from api import auth, clock, commerce, weather
 from api.auth import current_token, get_db, web_token
+from api.db import SessionLocal
 from api.schemas import Allergens, CartOut, ChatLimits, Diet, Login, MenuOut, OrderOut, PasswordChange, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
 router = APIRouter(prefix="/api")
@@ -13,6 +18,9 @@ signup_limit = auth.RateLimit(30)  # for the whole server
 eval_limit = auth.RateLimit(120)  # for the whole server
 login_limit = auth.RateLimit(100)  # for the whole server
 email_limit = auth.RateLimit(10)  # for each email, to stop password guessing
+follow_limit = auth.RateLimit(20)  # for each user
+FOLLOW_SECONDS = 50  # then the browser reconnects by itself. The web app's host ends any request after 60
+FOLLOW_EVERY = 2
 
 
 class SearchIn(BaseModel):
@@ -89,7 +97,10 @@ def mcp_token(token=Depends(web_token), db=Depends(get_db)) -> TokenOut:
 
 @router.get("/profile")
 def get_profile(token=Depends(current_token), db=Depends(get_db)) -> Profile:
-    return commerce.get_profile(db, token.user_id)
+    profile = commerce.get_profile(db, token.user_id)
+    if token.kind != "web":
+        profile.address = ""  # an assistant does not need to know where the user lives
+    return profile
 
 
 @router.put("/profile")
@@ -121,6 +132,11 @@ def city_weather(token=Depends(current_token), db=Depends(get_db)) -> dict | Non
 @router.get("/restaurants")
 def search(params: Annotated[SearchIn, Query()], token=Depends(current_token), db=Depends(get_db)) -> SearchOut:
     return commerce.search_restaurants(db, token.user_id, **params.model_dump())
+
+
+@router.get("/usual")
+def usual(token=Depends(current_token), db=Depends(get_db)) -> SearchOut:
+    return commerce.usual(db, token.user_id)
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
@@ -161,6 +177,30 @@ def place(data: PlaceIn, token=Depends(current_token), db=Depends(get_db)) -> Or
 @router.get("/orders")
 def orders(token=Depends(current_token), db=Depends(get_db)) -> list[OrderOut]:
     return commerce.list_orders(db, token.user_id)
+
+
+async def follow(user_id: int):
+    """Server-sent events: each order once, then again whenever its status changes, until all have ended or the time is up."""
+    seen: dict[int, str] = {}
+
+    def look():
+        with SessionLocal() as db:  # a short session for each look, so a waiting browser does not hold a database connection
+            return commerce.changed_orders(db, user_id, seen)
+    end = time.monotonic() + FOLLOW_SECONDS
+    yield "retry: 1000\n\n"
+    while time.monotonic() < end:
+        for order in await anyio.to_thread.run_sync(look):
+            yield f"data: {order.model_dump_json()}\n\n"
+        if all(status in ("DELIVERED", "CANCELLED") for status in seen.values()):
+            return
+        await asyncio.sleep(FOLLOW_EVERY)
+
+
+@router.get("/orders/events")
+def order_events(token=Depends(current_token), db=Depends(get_db)):
+    follow_limit.hit(str(token.user_id))
+    db.close()  # FastAPI would keep it open until the stream ends
+    return StreamingResponse(follow(token.user_id), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/orders/{order_id}")

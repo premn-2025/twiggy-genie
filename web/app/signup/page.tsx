@@ -10,7 +10,7 @@ import { api, ApiError, nextPage } from "@/lib/api";
 
 const STEPS = [
   ["Create your account", "Then a few questions, so Genie knows your taste."],
-  ["Where and how much?", "Genie looks in your city and keeps to your budget."],
+  ["Where and how much?", "Your address sets the delivery time. Genie keeps to your budget."],
   ["What's on your plate?", "Genie only shows dishes that fit."],
   ["Anything to avoid?", "Dishes that declare these are never shown or ordered."],
 ];

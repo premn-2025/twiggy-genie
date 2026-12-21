@@ -79,6 +79,11 @@ def is_vague(text: str) -> bool:
     return bool(said) and all(w in VAGUE for w in said) and not set(said) <= {"hi", "hello", "hey"}
 
 
+def wants_usual(text: str) -> bool:
+    """"My usual, please", "order the same as last time", "wahi purana wala". Not "as usual"."""
+    return bool(re.search(r"\b(?:(?:my|the|mera|meri|our) usual|same as (?:last time|before)|(?:order|get) (?:it )?again|reorder|repeat my (?:last )?order|pichhl[ai] (?:wala |baar )|wahi purana)", " ".join(words(text))))
+
+
 def only_looking(text: str) -> bool:
     """True for "show me some biryani": the user wants to choose, so Genie must not add anything."""
     text = " ".join(words(text))

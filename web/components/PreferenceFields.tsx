@@ -1,7 +1,9 @@
-// The diet, allergy, city and budget fields, shared by sign-up and the preferences page.
+"use client";
+// The diet, allergy, delivery address and budget fields, shared by sign-up and the preferences page.
+import { useState } from "react";
+import { AREAS } from "@/lib/areas";
 import { Profile } from "@/lib/api";
 
-const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
 const DIETS = [
   ["veg", "Vegetarian", "No meat, fish or egg"],
   ["jain", "Jain", "Only dishes marked Jain"],
@@ -12,17 +14,28 @@ const ALLERGENS = [["peanut", "Peanut"], ["tree_nut", "Tree nuts"], ["dairy", "D
   ["shellfish", "Shellfish"], ["fish", "Fish"]];
 
 export function PlaceAndBudget({ profile }: { profile?: Profile }) {
+  const [city, setCity] = useState(profile?.city ?? "Bengaluru");
   return (
-    <div className="pair">
-      <div>
-        <label htmlFor="city">City</label>
-        <select id="city" name="city" defaultValue={profile?.city ?? "Bengaluru"}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
+    <>
+      <div className="pair">
+        <div>
+          <label htmlFor="city">City</label>
+          <select id="city" name="city" value={city} onChange={(e) => setCity(e.target.value)}>{Object.keys(AREAS).map((c) => <option key={c}>{c}</option>)}</select>
+        </div>
+        <div>
+          <label htmlFor="area">Area</label>
+          <select key={city} id="area" name="area" defaultValue={(city === profile?.city && profile.area) || ""} aria-describedby="area-note">
+            <option value="">Somewhere else</option>
+            {AREAS[city].map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </div>
       </div>
-      <div>
-        <label htmlFor="budget">Usual budget for one order, ₹</label>
-        <input id="budget" name="budget" type="number" inputMode="numeric" min={50} max={100000} defaultValue={profile?.budget ?? 500} required />
-      </div>
-    </div>
+      <label htmlFor="address">Flat, street and landmark</label>
+      <input id="address" name="address" maxLength={200} autoComplete="street-address" defaultValue={profile?.address} required={!profile} />
+      <small id="area-note">Delivery times are worked out from the middle of your area, or of the city if it isn&apos;t listed. Your street address is never sent to an AI model.</small>
+      <label htmlFor="budget">Usual budget for one order, ₹</label>
+      <input id="budget" name="budget" type="number" inputMode="numeric" min={50} max={100000} defaultValue={profile?.budget ?? 500} required />
+    </>
   );
 }
 
@@ -63,6 +76,8 @@ export function readProfile(form: FormData): Profile {
   const other = String(form.get("other") ?? "").split(",").map((a) => a.trim()).filter(Boolean);
   return {
     city: String(form.get("city")),
+    area: String(form.get("area") ?? "") || null,
+    address: String(form.get("address") ?? "").trim(),
     budget: Number(form.get("budget")),
     diet: String(form.get("diet")),
     allergens: [...form.getAll("allergens").map(String), ...other],

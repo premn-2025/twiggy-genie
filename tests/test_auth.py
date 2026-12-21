@@ -19,7 +19,7 @@ def sign_up(http, email):
 
 def test_signup_login_logout(http):
     user = sign_up(http, "A@example.com")
-    assert user.get("/profile").json() == {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+    assert user.get("/profile").json() == {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "area": None, "address": "", "budget": 500}
     assert http.post("/api/signup", json=PERSON | {"email": "a@example.com"}).json()["code"] == "EMAIL_TAKEN"
     assert http.post("/api/login", json={"email": "a@example.com", "password": "wrong"}).status_code == 401
     assert http.post("/api/login", json={"email": "nobody@example.com", "password": "wrong"}).status_code == 401
@@ -107,7 +107,7 @@ def test_users_cannot_reach_each_others_data(new_user):
 
 def test_test_logins_work_and_are_put_back(http):
     for person in TEST_USERS:  # conftest has only one city
-        person.city = "Pune"
+        person.city, person.area = "Pune", None
     with SessionLocal() as db:
         add_test_users(db)
     login = {"email": "nonveg@example.com", "password": TEST_PASSWORD}
@@ -116,7 +116,7 @@ def test_test_logins_work_and_are_put_back(http):
     user.put("/profile", diet="veg", allergens=[], city="Pune", budget=1)
     with SessionLocal() as db:
         add_test_users(db)
-    assert user.get("/profile").json() == {"diet": "nonveg", "allergens": ["shellfish"], "city": "Pune", "budget": 600}
+    assert user.get("/profile").json() == {"diet": "nonveg", "allergens": ["shellfish"], "city": "Pune", "area": None, "address": "Test address", "budget": 600}
 
 
 def test_weak_passwords_are_refused_at_signup(http):
@@ -155,7 +155,7 @@ def test_current_password_cannot_be_guessed_quickly(http, monkeypatch):
 def test_shared_test_logins_keep_their_password(http):
     assert SHARED_LOGINS == {person.email for person in TEST_USERS}
     for person in TEST_USERS:
-        person.city = "Pune"
+        person.city, person.area = "Pune", None
     with SessionLocal() as db:
         add_test_users(db)
     user = Client(http, http.post("/api/login", json={"email": "veg@example.com", "password": TEST_PASSWORD}).json()["token"])

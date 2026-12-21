@@ -97,7 +97,7 @@ def url(database):
 
 @pytest.fixture
 def http(database):
-    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit, chat_limit, voice.minute_limit, voice.day_limit,
+    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit, routes.follow_limit, chat_limit, voice.minute_limit, voice.day_limit,
                   table_routes.start_limit, table_routes.join_limit, table_routes.change_limit):
         limit.counts = {}
     return TestClient(app)

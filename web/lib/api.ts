@@ -33,7 +33,7 @@ export type Card = {
 };
 export type Order = { order_id: number; status: string; restaurant: string; items: CartLine[]; total: number; eta_min: number; placed_at: string; timeline: { status: string; at: string }[] };
 export type Limits = { diet: string | null; allergens: string[]; max_total: number | null; max_eta_min: number | null; blocking: string[] };
-export type Profile = { diet: string; allergens: string[]; city: string; budget: number };
+export type Profile = { diet: string; allergens: string[]; city: string; area?: string | null; address?: string; budget: number };
 export type Dish = {
   dish_id: string;
   name: string;
@@ -123,6 +123,9 @@ export async function transcribe(audio: Blob, speech: string): Promise<string> {
 }
 
 export const rupees = (amount: number) => "₹" + amount.toLocaleString("en-IN");
+
+/** Where an order goes, as short as it can be: the area, or the city if no area was chosen. */
+export const placeName = (profile: Profile) => profile.area || profile.city;
 
 /** Always Indian time, wherever the browser is. */
 export const istTime = (iso: string) =>
