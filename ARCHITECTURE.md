@@ -4,14 +4,14 @@
 
 ## Diagram
 
-Dashed parts are planned and not built yet.
-
 ```mermaid
 flowchart LR
     REST[REST API<br/>api/routes.py] --> Core
     MCP[MCP server<br/>api/mcp_server.py] --> Core
-    Web[Web app] -.-> REST
-    Web -.-> Genie[Genie agent] -.-> MCP
+    Web[Web app<br/>web/] --> REST
+    Web --> Genie[Genie agent<br/>agent/] --> MCP
+    Genie -- limits and the second yes --> Core
+    Genie --> Models[Groq, then Gemini]
     Other[Claude, Cursor, other assistants] --> MCP
     Core[Commerce core<br/>api/commerce.py] --> Safety[Safety rules<br/>api/safety.py]
     Core --> DB[(Postgres)]
@@ -31,7 +31,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | `confirmations` | One row per preview: what was shown, and the versions it was based on |
 | `approvals` | The user's extra yes for one exact preview |
 | `orders`, `order_items` | Placed orders, with names and prices copied |
-| `chat_sessions` | Chat history (for Genie, not used yet) |
+| `chat_sessions` | One Genie chat per user, and what it is waiting for: a yes, a second yes or an answer |
 
 ## How an order is placed
 
@@ -70,6 +70,35 @@ Money is stored in whole paise. Every query for user data filters on the user id
 - It is stateless: a restart of the free server does not break a connected assistant.
 - `veg` filters one search. `diet` is what the user says they eat, so it is saved and enforced.
 
+## Genie
+
+| File | Job |
+|---|---|
+| `agent/decide.py` | Decisions made without a model: is this a clear yes, "make it two", too vague, and which limits are in the message |
+| `agent/llm.py` | Streams one answer from Groq. If Groq fails or is out of quota, it uses Gemini |
+| `agent/genie.py` | Runs one chat turn |
+| `agent/routes.py` | `/api/chat`: sends each step to the browser as it happens |
+
+One turn, in order:
+
+1. If a preview is waiting and the message is a clear yes, code places the order. No model is involved. "Yes, but make it two" is not a clear yes.
+2. Any other message cancels the waiting preview.
+3. Code reads the diet, allergies, budget and time in the message and saves them, before the model runs. A model that forgets "no peanuts" changes nothing.
+4. "Make it two" is done by code. A message with nothing to go on, such as "I'm hungry", gets one question.
+5. Otherwise the model searches and fills the cart through `/mcp`, like any other assistant, with at most six tool calls.
+6. If the cart changed, code runs `preview_order` and shows the card.
+
+**The model is never given `preview_order` or `place_order`, and never sees a confirmation id.** An order above the budget or ₹2,000 needs a second yes to the amount, which code asks for.
+
+**When does it ask, and when does it act?** It acts when a search finds a dish that fits, because the card is shown before anything is bought. It asks when the answer changes the order: nothing to go on, or no dish matching every word. It never asks twice in a row.
+
+## Web app
+
+- `web/app/api/[...path]/route.ts` passes every call to the Python API. It keeps the login token in an `httpOnly` cookie, so page scripts cannot read it, and `SameSite=Lax` stops other sites from using it to post.
+- `web/app/page.tsx` holds the chat and applies events as they stream in. `lib/api.ts` has the types and the stream reader.
+- `/approve/[id]` is where an outside assistant sends the user for the extra approval.
+- The API sends times in IST with their offset, and the pages always show IST, wherever the browser is.
+
 ## Search
 
 Words are matched against dish names and cuisines first. A restaurant's name counts only when the whole search is that name, because names say little about the food: "Biryani Express 31" sells desserts. When no dish matches every word, or matches were hidden for safety, the result says so.
@@ -86,6 +115,8 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | Opening hours are not enforced by default, only `is_open` | Orders and tests work at any hour, as the dataset's rule asks | A 3 am order to a 10:00 to 23:00 restaurant is accepted |
 | Rate limits are kept in memory | No extra service | They reset on restart and only suit one server |
 | Rate limits use the email or a server-wide count, not IP addresses | Fake `X-Forwarded-For` headers do nothing | Someone can use up a shared limit, or block one email's logins, for a minute at a time |
+| Genie calls `/mcp` over HTTP on its own server | The same path and checks as every other assistant | A few milliseconds per tool call |
+| Code reads limits from the message with patterns | Safety does not depend on a model | An unusual phrase can be missed. The profile's allergies still apply |
 | Untracked allergens block everything | Never guesses about safety | An assistant that passes a word we don't know, such as "onion", also blocks ordering until the user acts |
 
 ## Decision log
@@ -100,3 +131,5 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | The official dataset replaced the synthetic one, with its ids unchanged |
 | 21 Dec 2026 | Fish, sesame and mustard moved from tracked to untracked, because the official data never declares them |
 | 21 Dec 2026 | A fish allergy allows dishes marked veg instead of blocking every order. Sesame and mustard still block, because a veg dish can contain them |
+| 21 Dec 2026 | Genie's model does not get `preview_order` either. Code previews after every cart change, so the card cannot be forgotten |
+| 21 Dec 2026 | When search hides dishes, it names a dish and the reason. Before, a model told a user with a shellfish allergy that prawn dishes "aren't available" |
