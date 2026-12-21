@@ -1,0 +1,116 @@
+"""Input and output shapes, shared by REST and MCP. All money here is in rupees."""
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+
+
+class Profile(BaseModel):
+    diet: Diet
+    allergens: list[str] = Field(default=[], max_length=30)
+    city: str = Field(min_length=1, max_length=60)
+    budget: float = Field(ge=0, le=100000, description="Usual limit for one order, in rupees")
+
+
+class Signup(Profile):
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+
+class Login(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
+
+
+class TokenOut(BaseModel):
+    token: str
+
+
+class DishOut(BaseModel):
+    dish_id: str
+    name: str
+    price: float
+    food_type: str
+    jain_ok: bool
+    allergens: list[str]
+    allergens_known: bool
+    spice: int = Field(description="0 mild to 3 very hot")
+    rating: float
+    eta_min: int
+
+
+class RestaurantOut(BaseModel):
+    restaurant_id: str
+    name: str
+    cuisines: list[str]
+    rating: float
+    open_now: bool
+    delivery_fee: float
+    dishes: list[DishOut]
+
+
+class SearchOut(BaseModel):
+    restaurants: list[RestaurantOut]
+    message: str
+
+
+class MenuOut(BaseModel):
+    restaurant_id: str
+    name: str
+    open_now: bool
+    dishes: list[DishOut]
+    hidden_count: int = Field(description="Dishes left out because they break the user's diet or allergy limits")
+
+
+class CartLine(BaseModel):
+    dish_id: str
+    name: str
+    price: float
+    quantity: int
+
+
+class CartOut(BaseModel):
+    restaurant_id: str | None = None
+    restaurant: str | None = None
+    items: list[CartLine] = []
+    subtotal: float = 0
+    delivery_fee: float = 0
+    total: float = 0
+    eta_min: int | None = None
+    budget: float
+    over_budget: bool = False
+
+
+class Receipt(BaseModel):
+    """Built by code from the checks that ran, never by the model."""
+    diet: list[str]
+    allergens_checked: list[str]
+    allergen_note: str
+    restaurant_open: bool
+    eta_min: int
+    eta_limit_min: int | None
+    total: float
+    budget: float
+
+
+class PreviewOut(BaseModel):
+    confirmation_id: str
+    expires_at: datetime
+    cart: CartOut
+    receipt: Receipt
+    approval_required: bool
+    approval_reasons: list[str]
+    approval_url: str | None = Field(description="Page where the user must log in and approve this order themselves")
+
+
+class OrderOut(BaseModel):
+    order_id: int
+    status: str
+    restaurant: str
+    items: list[CartLine]
+    total: float
+    eta_min: int
+    placed_at: datetime
+    timeline: list[dict]
