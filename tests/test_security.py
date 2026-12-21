@@ -1,4 +1,5 @@
 """One user against another, oversized requests, headers, and what errors give away."""
+import time
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -13,7 +14,8 @@ from tests.test_table import table  # noqa: F401  (a fixture)
 @pytest.fixture
 def two(http):
     """Alice has a cart, a preview and a changed profile. Bob is another logged-in user."""
-    alice, bob = sign_up(http, f"alice-{id(http)}@example.com"), sign_up(http, f"bob-{id(http)}@example.com")
+    unique = time.time_ns()
+    alice, bob = sign_up(http, f"alice-{unique}@example.com"), sign_up(http, f"bob-{unique}@example.com")
     alice.put("/profile", diet="nonveg", allergens=["soy"], city="Pune", budget=1500)
     alice.add("plain")
     return alice, bob, alice.preview()["confirmation_id"]
