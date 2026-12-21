@@ -9,8 +9,10 @@ from api.auth import current_token, get_db, web_token
 from api.schemas import Allergens, CartOut, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
 router = APIRouter(prefix="/api")
-account_limit = auth.RateLimit(20)
-eval_limit = auth.RateLimit(60)
+signup_limit = auth.RateLimit(30)  # for the whole server
+eval_limit = auth.RateLimit(120)  # for the whole server
+login_limit = auth.RateLimit(100)  # for the whole server
+email_limit = auth.RateLimit(10)  # for each email, to stop password guessing
 
 
 class SearchIn(BaseModel):
@@ -46,13 +48,16 @@ class PlaceIn(BaseModel):
     confirmation_id: str
 
 
-@router.post("/signup", dependencies=[Depends(account_limit)])
+@router.post("/signup")
 def signup(data: Signup, db=Depends(get_db)) -> TokenOut:
+    signup_limit.hit()
     return TokenOut(token=auth.signup(db, data))
 
 
-@router.post("/login", dependencies=[Depends(account_limit)])
+@router.post("/login")
 def login(data: Login, db=Depends(get_db)) -> TokenOut:
+    email_limit.hit(data.email.lower())
+    login_limit.hit()
     return TokenOut(token=auth.login(db, data.email, data.password))
 
 
@@ -62,8 +67,9 @@ def logout(token=Depends(current_token), db=Depends(get_db)):
     db.commit()
 
 
-@router.post("/eval/token", dependencies=[Depends(eval_limit)])
+@router.post("/eval/token")
 def eval_token(profile: Profile, db=Depends(get_db)) -> TokenOut:
+    eval_limit.hit()
     return TokenOut(token=auth.create_eval_user(db, profile))
 
 

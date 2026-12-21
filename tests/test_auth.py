@@ -62,6 +62,19 @@ def test_eval_token_rejects_bad_profiles_and_floods(http, monkeypatch):
     assert [http.post("/api/eval/token", json=good).status_code for _ in range(3)] == [200, 200, 429]
 
 
+def test_fake_forwarded_addresses_do_not_bypass_limits(http, monkeypatch):
+    monkeypatch.setattr(routes.email_limit, "limit", 3)
+    monkeypatch.setattr(routes.eval_limit, "limit", 3)
+    profile = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 500}
+
+    def statuses(path, body):
+        return [http.post(path, json=body, headers={"X-Forwarded-For": f"1.2.3.{i}", "CF-Connecting-IP": f"1.2.3.{i}"}).status_code
+                for i in range(5)]
+    assert statuses("/api/login", {"email": "victim@example.com", "password": "guess"}) == [401] * 3 + [429] * 2
+    assert statuses("/api/eval/token", profile) == [200] * 3 + [429] * 2
+    assert http.post("/api/login", json={"email": "other@example.com", "password": "x"}).status_code == 401  # others unaffected
+
+
 def test_old_eval_users_are_deleted_with_their_orders(new_user):
     old = new_user()
     old.add("plain")
