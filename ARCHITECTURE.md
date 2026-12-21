@@ -204,3 +204,6 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | Pages are rendered for each view instead of in advance, because a page built in advance cannot carry a fresh CSP nonce |
 | 21 Dec 2026 | People pick an area from a list instead of us looking up their address, so nobody's address goes to a map service. The cost is a less exact delivery time |
 | 21 Dec 2026 | Order status is pushed over server-sent events instead of asked for every 5 seconds. It needs one connection for all orders, and the browser reconnects by itself |
+| 21 Dec 2026 | Weather uses the centre of the user's city, not their area, so no address reaches the weather service. `/ready` gives the reason when the last weather call failed |
+| 21 Dec 2026 | Replies are read aloud by the browser's own speech synthesis, only with voices stored on the device. Chrome's "Google" voices are skipped, because they send the text to Google. Reading starts after the whole reply has arrived, because the server can still correct it before then |
+| 21 Dec 2026 | The "why this" line is written in the browser by `whyThis` in `web/lib/words.ts`, from values the search already returns, so the MCP results did not change |

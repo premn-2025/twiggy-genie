@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test lib/words.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.94.0",

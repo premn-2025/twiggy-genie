@@ -105,7 +105,7 @@ main#main { grid-area: main; overflow: hidden auto; }
   .cartButton { width: 44px; min-height: 44px; }
   .cartBar { grid-area: bar; display: flex; justify-content: space-between; margin: 8px 12px; min-height: 52px; border-color: var(--espresso); background: var(--espresso); color: #fff; font-weight: 500; animation: slideUp 240ms ease; }
   .cartBar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bottom { grid-area: nav; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 6px max(4px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+  .bottom { position: relative; z-index: 1; /* the cart bar slides up from behind it, not over it */ grid-area: nav; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px 6px max(4px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
   .bottom a { display: grid; justify-items: center; gap: 2px; padding: 7px 0; border-radius: 12px; color: var(--soft); font-size: 12px; font-weight: 550; text-decoration: none; }
   .bottom a svg { width: 21px; height: 21px; }
   .bottom a[aria-current] { color: var(--ink); }

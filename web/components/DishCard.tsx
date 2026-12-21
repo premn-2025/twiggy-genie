@@ -2,6 +2,7 @@
 import { Check, Clock, Flame, Plus, RefreshCw, Star, TriangleAlert } from "lucide-react";
 import { Dish, Results, rupees, words } from "@/lib/api";
 import { useApp } from "@/lib/store";
+import { whyThis } from "@/lib/words";
 import FoodImage from "./FoodImage";
 
 export type Pick = Dish & { restaurant_id: string; restaurant: string; open: boolean };
@@ -24,7 +25,7 @@ export function DietMark({ dish }: { dish: Dish }) {
   return <span className={`diet ${dish.food_type}`}><i aria-hidden="true" />{TYPES[dish.food_type]}{dish.jain_ok && ", Jain"}</span>;
 }
 
-export default function DishCard({ dish }: { dish: Pick }) {
+export default function DishCard({ dish, top }: { dish: Pick; top: boolean }) {
   const { addDish, busy, cart, rules } = useApp();
   const over = dish.price - rules.budget;
   const inCart = cart?.items.some((i) => i.dish_id === dish.dish_id);
@@ -40,6 +41,7 @@ export default function DishCard({ dish }: { dish: Pick }) {
           <span><Clock aria-hidden="true" />{dish.eta_min} min</span>
           <span><Flame aria-hidden="true" /><span className="hidden">Spice level </span>{dish.spice}/5</span>
         </p>
+        {top && <p className="whyThis"><b>Why this:</b> {whyThis(dish, rules)}.</p>}
         {dish.why.length > 0 && <ul className="why">{dish.why.map((reason) => <li key={reason}><Check aria-hidden="true" />{reason}</li>)}</ul>}
         {over > 0 && <p className="over"><TriangleAlert aria-hidden="true" />{rupees(over)} over your {rupees(rules.budget)} limit</p>}
         <p className="declared">{dish.allergens.length ? `Declares ${words(dish.allergens)}` : dish.allergens_known ? "No allergens declared" : "Allergens unknown"}</p>
@@ -79,7 +81,7 @@ export function DishRow({ dishes }: { dishes: Pick[] }) {
   return (
     <>
       <div className="dishes" tabIndex={0} role="group" aria-label="Dishes">
-        {dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} />)}
+        {dishes.map((dish, i) => <DishCard key={dish.dish_id} dish={dish} top={i === 0} />)}
       </div>
       <p className="fine">Photos show the kind of dish, not the restaurant&apos;s own plate.</p>
     </>

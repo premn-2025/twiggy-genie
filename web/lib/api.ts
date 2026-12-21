@@ -122,7 +122,7 @@ export async function transcribe(audio: Blob, speech: string): Promise<string> {
   return (await response.json()).text;
 }
 
-export const rupees = (amount: number) => "₹" + amount.toLocaleString("en-IN");
+export { rupees } from "./words";
 
 /** Where an order goes, as short as it can be: the area, or the city if no area was chosen. */
 export const placeName = (profile: Profile) => profile.area || profile.city;

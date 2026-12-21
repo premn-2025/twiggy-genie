@@ -6,6 +6,7 @@ import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
 import OrderReview, { SecondYes } from "@/components/OrderReview";
 import OrderTracker from "@/components/OrderTracker";
+import ReadAloud from "@/components/ReadAloud";
 import SearchResults from "@/components/SearchResults";
 import { Message } from "@/lib/api";
 import { useApp } from "@/lib/store";
@@ -53,6 +54,9 @@ function nextWords(message: Message | undefined, secondYes: boolean): [string, s
   return [];
 }
 
+/** Keeps the message box in focus when a button near it is tapped. On a phone, losing focus brings the bottom bars back, and the button would move away during the tap. */
+const keepFocus = (e: React.MouseEvent) => !(e.target instanceof HTMLTextAreaElement) && e.preventDefault();
+
 export default function ChatPage() {
   const { messages, waiting, busy, error, send, profile, orders } = useApp();
   const end = useRef<HTMLDivElement>(null);
@@ -84,7 +88,8 @@ export default function ChatPage() {
         {error && <p className="problem" role="alert">{error}</p>}
         <div ref={end} className="end" />
       </div>
-      <div className="say">
+      <div className="say" onMouseDown={keepFocus}>
+        {messages.length > 0 && <ReadAloud reply={last.role === "assistant" && !error ? last.text : ""} busy={busy} />}
         {messages.length === 0 && !busy && <div className="next starters">{[...(orders.length ? ["My usual"] : []), ...STARTERS].map((text) => <button key={text} onClick={() => send({ message: text }, text)}>{text}</button>)}</div>}
         {chips.length > 0 && <div className="next">{chips.map(([label, text]) => <button key={label} onClick={() => send({ message: text }, text)}>{label}</button>)}</div>}
         <Composer focusOnLoad={messages.length === 0} placeholder={waiting ? "Say yes, or tell me what to change" : "What do you feel like eating?"} />

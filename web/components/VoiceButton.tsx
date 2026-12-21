@@ -55,6 +55,7 @@ export default function VoiceButton({ disabled, onText, onNote }: { disabled: bo
   }, [state]);
 
   async function start() {
+    window.speechSynthesis?.cancel(); // Genie must not talk into the recording
     const mine = ++attempt.current;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return onNote("This browser can't record sound here. Please type instead.");
     setState("asking");
