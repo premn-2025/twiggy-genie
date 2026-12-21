@@ -150,3 +150,5 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | A search for a cuisine that does not exist names the real ones. The small model searched for "Indian" cuisine, found nothing, and told the user there was no chicken biryani |
 | 21 Dec 2026 | When a user asks for the closest match, Genie searches again without words. In the first eval run it kept refusing to pick a snack when no dessert fitted the budget |
 | 21 Dec 2026 | The server sends each receipt line. Before, the page wrote them, and told users who had accepted the fish risk that only veg dishes were allowed |
+| 21 Dec 2026 | Code reads limits in Hinglish, not only the model. A probe showed the old rules missed "dairy mat dena" and "kiwi se allergy", and read "koi allergy nahi hai" (no allergies) as an allergy |
+| 21 Dec 2026 | "Haan, do kar do" means "yes, make it two", so it previews again and never places the order |

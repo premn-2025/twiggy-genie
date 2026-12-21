@@ -114,11 +114,12 @@ The API, the MCP server, Genie and the web app are all deployed.
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
 | M4 Genie agent | Done: streaming chat, live cart, dish cards, and a confirmation before every order |
 | M5 Guardrails | Done in the commerce core. Genie's own rules are in `agent/decide.py` and `agent/genie.py` |
-| M6 Evals | Done. `evals/run.py` runs all 40 official intents and one of ours. Results below |
+| M6 Evals | Done. `evals/run.py` runs all 40 official intents and our own cases. Results below |
 | G1 Streaming and tool trace | Done |
 | G2 Preference memory | Partly: diet, allergies, city and budget are saved in the profile. Genie does not learn from past orders |
 | G3 Live tracking in chat | Done. The stages move faster than a real delivery, and the app says so |
-| Voice, Hinglish, group orders, time and weather suggestions | Not finished. Genie understands some Hinglish, and Discover picks dishes by time of day |
+| Hinglish | Done. Limits, allergies, quantities and a yes are read by code in Hinglish and common Hindi-script words, and Genie answers in Hinglish |
+| Voice, group orders, time and weather suggestions | Not finished. Discover picks dishes by time of day |
 
 ## Eval results
 

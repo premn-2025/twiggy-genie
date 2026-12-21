@@ -19,14 +19,15 @@ from api.models import Restaurant
 
 @pytest.mark.parametrize("text,expected", [
     ("yes", True), ("Yes!", True), ("yes please", True), ("haan ji", True), ("ok, place it", True), ("go ahead", True), ("Confirm", True),
-    ("yes but make it two", False), ("no", False), ("yes, no onions", False), ("not yet", False), ("", False), ("please", False),
+    ("yes but make it two", False), ("no", False), ("haan kar do", True), ("theek hai", True), ("हाँ", True), ("haan, do kar do", False), ("order mat karo", False), ("haan nahi", False),
+    ("yes, no onions", False), ("not yet", False), ("", False), ("please", False),
     ("is it spicy?", False), ("order something else", False)])
 def test_yes(text, expected):
     assert is_yes(text) is expected
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("make it two", 2), ("Make it 3 please", 3), ("two of them", 2), ("change it to four", 4), ("two dosas", None),
+    ("make it two", 2), ("Make it 3 please", 3), ("two of them", 2), ("change it to four", 4), ("two dosas", None), ("isko teen kar do", 3), ("haan, do kar do", 2), ("do dosa mangao", None),
     ("make it spicy", None), ("make it two and add a dosa", None)])
 def test_quantity(text, expected):
     assert quantity_only(text) == expected
@@ -34,7 +35,7 @@ def test_quantity(text, expected):
 
 @pytest.mark.parametrize("text,expected", [
     ("something nice", True), ("order me something", True), ("I'm hungry", True), ("something spicy", False), ("hi", False),
-    ("a dessert", False), ("surprise me", True)])
+    ("a dessert", False), ("surprise me", True), ("kuch accha khana mangao", True), ("kuch teekha mangao", False)])
 def test_vague(text, expected):
     assert is_vague(text) is expected
 
@@ -50,6 +51,13 @@ def test_vague(text, expected):
     ("I have a kiwi allergy", Limits(None, ["kiwi"])),
     ("under 30 minutes", Limits(None, [], None, 30)),
     ("I'm not allergic to peanuts", Limits()), ("no thanks", Limits()), ("no onions please", Limits()),
+    ("dairy mat dena, dhai sau ke andar", Limits(None, ["dairy"], 250)), ("bina doodh ke kuch do", Limits(None, ["dairy"])),
+    ("kaju aur kiwi se allergy hai", Limits(None, ["kiwi", "tree_nut"])), ("mujhe allergy hai doodh se", Limits(None, ["dairy"])),
+    ("moongphali se allergy hai aur doodh se allergy nahi hai", Limits(None, ["peanut"])), ("mujhe koi allergy nahi hai", Limits()),
+    ("allergic to peanuts and kiwi", Limits(None, ["kiwi", "peanut"])), ("allergic to kiwi and peanuts", Limits(None, ["kiwi", "peanut"])), ("allergic to peanuts and want something spicy", Limits(None, ["peanut"])),
+    ("main shakahari hoon, aadhe ghante mein chahiye", Limits("veg", [], None, 30)), ("main veg biryani khana chahta hoon", Limits()),
+    ("मुझे मूंगफली से एलर्जी है, 300 के अंदर", Limits(None, ["peanut"], 300)), ("paneer spicy nahi chahiye", Limits()),
+    ("egg biryani, peanut free", Limits(None, ["peanut"])),
     ("I feel like a veg biryani today", Limits()), ("chicken biryani for two", Limits())])
 def test_limits_in_a_message(text, expected):
     assert read_limits(text) == expected
@@ -71,7 +79,7 @@ def test_claims_cart_change(text, expected):
 
 @pytest.mark.parametrize("text,expected", [
     ("I've added Medu Vada, which is gluten-free.", ["gluten"]), ("It is soy‑free.", ["soy"]), ("It is free from peanuts.", ["peanut"]),
-    ("Delivery is free.", []), ("It declares no gluten.", [])])
+    ("Isme moongphali nahi hai.", ["peanut"]), ("It contains no nuts.", ["peanut", "tree_nut"]), ("Delivery is free.", []), ("It declares no gluten.", [])])
 def test_claims_free_of(text, expected):
     assert claims_free_of(text) == expected
 
@@ -178,6 +186,15 @@ def test_make_it_two_acts_on_one_dish_and_asks_otherwise(chat):
     user.send("and a curry", [call("add_to_cart", dish_id="onion"), text("Added.")])
     asked = user.send("make it three")
     assert "Which one: Zed Plain Rice or Zed Onion Curry?" in asked["text"] and "card" not in asked
+
+
+def test_hinglish_gets_hinglish_answers_and_the_same_rules(chat):
+    user = chat(budget=1000)
+    assert "Kya khane ka mann hai" in user.send("kuch accha khana mangao")["text"]
+    reply = user.send("kuch chawal mangao, moongphali nahi", ADD_RICE)
+    assert reply["limits"]["allergens"] == ["peanut"] and "Order kar doon?" in reply["text"]
+    assert "order" not in user.send("haan, do kar do") and user.get("/cart")["items"][0]["quantity"] == 2
+    assert "Ho gaya" in user.send("haan kar do")["text"]
 
 
 def test_vague_request_gets_exactly_one_question(chat):

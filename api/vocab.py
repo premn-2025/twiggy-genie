@@ -5,15 +5,16 @@ Anything not understood is kept as it is. Unknown words block ordering, so guess
 import re
 
 ALLERGEN_WORDS = {
-    "peanut": ["peanut", "pea nut", "peanut butter", "groundnut", "ground nut", "moongphali", "mungfali", "singdana"],
+    "peanut": ["peanut", "pea nut", "peanut butter", "groundnut", "ground nut", "moongphali", "moongfali", "mungfali", "mungphali", "mumfali",
+               "singdana"],
     "tree_nut": ["tree nut", "treenut", "pine nut", "cashew", "almond", "almond milk", "pistachio", "walnut", "hazelnut",
-                 "pecan", "kaju", "badam"],
-    "dairy": ["dairy", "milk", "lactose", "cheese", "butter", "ghee", "paneer", "curd", "doodh"],
+                 "pecan", "kaju", "badam", "akhrot", "pista"],
+    "dairy": ["dairy", "milk", "lactose", "cheese", "butter", "ghee", "paneer", "curd", "doodh", "dahi", "makhan", "malai"],
     "gluten": ["gluten", "wheat", "maida", "atta", "celiac", "coeliac"],
-    "egg": ["egg", "anda"],
+    "egg": ["egg", "anda", "ande"],
     "soy": ["soy", "soya", "soybean", "soy milk", "soya milk"],
     "fish": ["fish", "machli"],
-    "shellfish": ["shellfish", "shell fish", "prawn", "shrimp", "crab", "jhinga"],
+    "shellfish": ["shellfish", "shell fish", "prawn", "shrimp", "crab", "jhinga", "jheenga"],
     "sesame": ["sesame", "til"],
     "mustard": ["mustard", "sarson", "rai"],
 }
@@ -29,7 +30,7 @@ LOOKUP["seafood"] = {"fish", "shellfish"}
 FILLER = set("""a an any the i im am me my is are has have having to of from with in it please strictly severe severely mild
     allergy allergies allergic allergen allergens intolerance intolerant intolerances sensitivity sensitive disease
     no without avoid free cant cannot dont eat contain contains containing product products food foods trace traces
-    nahi nahin mat se hai mujhe bina""".split())
+    nahi nahin mat se ke hai mujhe mujhko bina koi kuch wala wali wale cheez cheezein""".split())
 NO_ALLERGIES = re.compile(r"none|nil|na|n/a|no( known| food| any)* allerg(y|ies|ens?)")
 
 

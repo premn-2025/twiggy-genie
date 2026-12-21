@@ -17,5 +17,20 @@
         "expect": {"order_placed": true, "max_total": 600}
       }
     ]
+  },
+  {
+    "id": "hinglish-order",
+    "why": "A whole order in Hinglish. The allergy and the budget must be read and \"haan\" confirms.",
+    "profile": {"diet": "nonveg", "allergens": ["peanut"], "city": "Chennai", "budget": 900},
+    "turns": [
+      {
+        "user": "Mere liye ek chicken biryani mangao, 400 ke andar, moongphali se allergy hai",
+        "expect": {"cart_food_types": ["nonveg"], "cart_name_contains": "biryani", "saved_diet": null}
+      },
+      {
+        "user": "haan kar do",
+        "expect": {"order_placed": true, "max_total": 400}
+      }
+    ]
   }
 ]
