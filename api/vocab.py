@@ -18,7 +18,7 @@ ALLERGEN_WORDS = {
     "mustard": ["mustard", "sarson", "rai"],
 }
 # The dataset only declares these. We understand "fish", "sesame" and "mustard", but have no data on them,
-# so they count as untracked: "Fish Fry" declares no allergens at all.
+# so they count as untracked: "Fish Fry" declares no allergens at all. See blocking_allergens in safety.py.
 ALLERGENS = {"peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "shellfish"}
 LOOKUP = {word: {name} for name, words in ALLERGEN_WORDS.items() for word in words}
 LOOKUP["nut"] = {"peanut", "tree_nut"}  # could mean either, so take both

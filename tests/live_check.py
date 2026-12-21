@@ -88,6 +88,11 @@ def main(http):
     chat.get("/restaurants", diet="veg", exclude_allergens=["no peanuts"])
     check("diet said in chat blocks chicken", code(chat.post("/cart", dish_id=chicken)) == "DISH_NOT_ALLOWED")
     check("allergy said in chat blocks peanut", code(chat.post("/cart", dish_id=peanut)) == "DISH_NOT_ALLOWED")
+    fish = User(http, allergens=["fish"])
+    check("fish allergy blocks a non-veg dish", code(fish.post("/cart", dish_id=chicken)) == "DISH_NOT_ALLOWED")
+    check("fish allergy allows a veg dish", fish.post("/cart", dish_id="D0001").json().get("total") == 343)
+    sesame = User(http, allergens=["sesame"])
+    check("sesame allergy blocks ordering", code(sesame.post("/cart", dish_id="D0001")) == "UNTRACKED_ALLERGEN")
     kiwi = User(http, allergens=["kiwi allergy"])
     check("unknown allergen blocks ordering", code(kiwi.post("/cart", dish_id=chicken)) == "UNTRACKED_ALLERGEN")
 

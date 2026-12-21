@@ -61,12 +61,20 @@ def check_dish(dish, limits: Limits) -> str | None:
         found |= {a for a in limits.allergens - ALLERGENS if a in dish.name.lower()}
         if found:
             return "contains " + ", ".join(sorted(found))
+        if "fish" in limits.allergens - limits.accepted_untracked and dish.food_type != "veg":
+            return "may contain fish, which the restaurant data never declares"
     return None
 
 
-def untracked_allergens(limits: Limits) -> list[str]:
-    """Allergens our data says nothing about, which the user has not accepted. Any of these blocks ordering."""
+def undecided_allergens(limits: Limits) -> list[str]:
+    """Allergens our data says nothing about, which the logged-in user has not accepted."""
     return sorted(limits.allergens - ALLERGENS - limits.accepted_untracked)
+
+
+def blocking_allergens(limits: Limits) -> list[str]:
+    """The undecided allergens that block all ordering. Fish does not: a dish marked veg has no fish,
+    so check_dish can block just the egg and non-veg dishes. Sesame or mustard could be in any dish."""
+    return [a for a in undecided_allergens(limits) if a != "fish"]
 
 
 def is_open(restaurant, at: datetime) -> bool:

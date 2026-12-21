@@ -158,9 +158,49 @@ def test_untracked_allergen_blocks_assistants_completely(new_user):
     assert user.add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
 
 
-def test_fish_allergy_blocks_because_the_dataset_never_declares_fish(new_user):
+def test_fish_allergy_allows_only_veg_dishes(new_user):
     user = new_user(allergens=["fish"])
-    assert user.add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
+    for dish, allowed in [("plain", True), ("onion", True), ("nutty", True), ("egg", False), ("meat", False), ("unknown", False)]:
+        response = user.add(dish)
+        assert (response.status_code == 200) == allowed, (dish, response.text)
+    assert "may contain fish" in user.add("meat").json()["message"]
+    receipt = user.preview()["receipt"]
+    assert "only dishes marked veg" in receipt["allergen_note"] and "fish" not in receipt["allergens_checked"]
+    assert user.place(user.preview()["confirmation_id"]).status_code == 200
+
+
+def test_fish_allergy_on_the_official_fish_fry(new_user):
+    seafood = new_user(allergens=["seafood allergy"], city="Chennai")
+    fish_fry = new_user(city="Chennai").get("/restaurants", query="fish fry").json()["restaurants"][0]["dishes"][0]
+    assert "Fish Fry" in fish_fry["name"] and fish_fry["allergens"] == []
+    assert seafood.add(fish_fry["dish_id"]).json()["code"] == "DISH_NOT_ALLOWED"
+    found = seafood.get("/restaurants").json()["restaurants"]
+    assert found and all(d["food_type"] == "veg" for r in found for d in r["dishes"])
+
+
+def test_fish_said_in_chat_blocks_a_previewed_nonveg_cart(new_user):
+    user = new_user()
+    user.add("meat")
+    confirmation = user.preview()["confirmation_id"]
+    user.get("/restaurants", exclude_allergens=["no fish"])
+    assert user.place(confirmation).json()["code"] == "CONFIRMATION_INVALIDATED"
+    assert user.post("/orders/preview").json()["code"] == "DISH_NOT_ALLOWED"
+
+
+@pytest.mark.parametrize("allergen", ["sesame", "mustard"])
+def test_sesame_and_mustard_block_even_veg_dishes(new_user, allergen):
+    assert new_user(allergens=[allergen]).add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
+    assert new_user(allergens=[allergen, "fish"]).add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
+
+
+def test_only_a_logged_in_user_can_override_the_fish_rule(http, new_user):
+    path = "/profile/accept-untracked-allergens"
+    assert new_user(allergens=["fish"]).post(path, allergens=["fish"], understood=True).json()["code"] == "WEB_LOGIN_REQUIRED"
+    user = sign_up(http, "fish@example.com", allergens=["fish"])
+    assert user.add("meat").json()["code"] == "DISH_NOT_ALLOWED"
+    assert user.post(path, allergens=["fish"], understood=True).status_code == 204
+    assert user.add("meat").status_code == 200
+    assert "NOT CHECKED: fish" in user.preview()["receipt"]["allergen_note"]
 
 
 def test_untracked_allergen_in_chat_blocks_an_existing_preview(new_user):

@@ -47,7 +47,8 @@ Money is stored in whole paise. Every query for user data filters on the user id
 
 - **Diet and allergens:** one function, `check_dish`, is used by search, menu, cart, preview and placement.
 - **Missing dish data:** a dish with unknown allergens is blocked for anyone with an allergy.
-- **Untracked allergens:** the dataset declares seven: peanut, tree nut, dairy, gluten, egg, soy and shellfish. If a user names another, such as kiwi or fish, all ordering is blocked. "Fish Fry" declares no allergens, so guessing would be dangerous. Only the logged-in user can override this, after a warning, and the receipt then says that allergen was not checked.
+- **Untracked allergens:** the dataset declares seven: peanut, tree nut, dairy, gluten, egg, soy and shellfish. If a user names another, such as kiwi, sesame or mustard, all ordering is blocked. Only the logged-in user can override this, after a warning, and the receipt then says that allergen was not checked.
+- **Fish (an assumption):** the dataset never declares fish, and even "Fish Fry" lists no allergens. We assume a dish marked `veg` contains no fish, so a user with a fish allergy can order only those. Egg and non-veg dishes are blocked, because their fish content is unknown. This trusts the restaurant's veg label and cannot rule out shared kitchens.
 - **Allergy phrases:** "peanut allergy", "no peanuts" and "lactose intolerance" become standard names. Any word left over is kept as unknown, so it blocks.
 - **Chat limits:** a diet given in chat can only make the profile stricter. Diet and allergens given in chat last until an order is placed or the logged-in user resets them. Emptying the cart clears only budget and time.
 - **Injected text:** restaurant descriptions are never returned. Names are cut to one line of 80 characters. Even if a model obeys injected text, the core still checks what it asks for.
@@ -98,3 +99,4 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | Rate limits stopped using IP addresses. A test with a new fake address on each request got 30 out of 30 logins past a limit of 20 |
 | 21 Dec 2026 | The official dataset replaced the synthetic one, with its ids unchanged |
 | 21 Dec 2026 | Fish, sesame and mustard moved from tracked to untracked, because the official data never declares them |
+| 21 Dec 2026 | A fish allergy allows dishes marked veg instead of blocking every order. Sesame and mustard still block, because a veg dish can contain them |

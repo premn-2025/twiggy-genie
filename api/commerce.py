@@ -107,7 +107,7 @@ def untracked_warning(words: list[str]) -> str:
 
 
 def require_tracked_allergens(limits: safety.Limits):
-    words = safety.untracked_allergens(limits)
+    words = safety.blocking_allergens(limits)
     if words:
         raise ServiceError("UNTRACKED_ALLERGEN", untracked_warning(words), 403)
 
@@ -160,7 +160,7 @@ def update_profile(db, user_id: int, data: Profile) -> Profile:
 def accept_untracked(db, user_id: int, words: list[str]):
     """The user read the warning and wants to order anyway. Needs a web login; no tool can reach it."""
     user, _, _, context = load(db, user_id)
-    blocked = safety.untracked_allergens(get_limits(user, context))
+    blocked = safety.undecided_allergens(get_limits(user, context))
     words = normalise_allergens(words)
     if not words or not set(words) <= set(blocked):
         raise ServiceError("NOTHING_TO_ACCEPT", f"Allergens waiting for a decision: {', '.join(blocked) or 'none'}.", 422)
@@ -276,7 +276,7 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         message = "Nothing matches all of these limits. Diet and allergy limits cannot be relaxed."
     if hidden and words:
         message = f"{message} {hidden} matching dishes were hidden because of the user's diet or allergies.".strip()
-    untracked = safety.untracked_allergens(limits)
+    untracked = safety.blocking_allergens(limits)
     if untracked:
         message = untracked_warning(untracked)
     return SearchOut(restaurants=[r for _, r in found[:5]], message=message)
@@ -376,10 +376,12 @@ def checked_cart(db, limits: safety.Limits, address: Address, cart: Cart) -> Car
 def allergen_note(limits: safety.Limits) -> str:
     if not limits.allergens:
         return "No allergies were given, so none were checked."
-    tracked, untracked = sorted(limits.allergens & ALLERGENS), sorted(limits.allergens - ALLERGENS)
+    tracked, untracked = sorted(limits.allergens & ALLERGENS), sorted(limits.allergens & limits.accepted_untracked)
     notes = []
     if tracked:
         notes.append(f"No declared {', '.join(tracked)}. Kitchens may still have traces.")
+    if "fish" in safety.undecided_allergens(limits):
+        notes.append("Fish is never declared in our data, so only dishes marked veg are allowed.")
     if untracked:
         notes.append(f"NOT CHECKED: {', '.join(untracked)}. We have no data, and you chose to order anyway.")
     return " ".join(notes)
