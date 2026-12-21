@@ -23,7 +23,9 @@ from api.models import Address, ApiToken, Cart, OrderingContext, Restaurant, Use
 from api.schemas import Profile, Signup
 from api.vocab import normalise_allergens
 
-hasher = PasswordHasher()
+# OWASP's minimum for argon2id. The library's default took seconds on Render's free CPU.
+hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
+hashing = threading.Semaphore(2)  # each hash uses 19 MB, so a rush of logins must queue
 DUMMY_HASH = hasher.hash("no such user")
 CITY_NAMES = {"bangalore": "bengaluru", "bombay": "mumbai", "madras": "chennai", "new delhi": "delhi"}
 
@@ -74,8 +76,10 @@ def create_user(db, profile: Profile, email: str, password_hash: str | None, is_
 
 
 def signup(db, data: Signup) -> str:
+    with hashing:
+        password_hash = hasher.hash(data.password)
     try:
-        user = create_user(db, data, data.email.lower(), hasher.hash(data.password), is_eval=False)
+        user = create_user(db, data, data.email.lower(), password_hash, is_eval=False)
         token = new_token(db, user.id, "web", days=7)
         db.commit()
     except IntegrityError:
@@ -88,7 +92,8 @@ def login(db, email: str, password: str) -> str:
     user = db.scalar(select(User).where(User.email == email.lower()))
     try:
         # Check a dummy hash for unknown emails, so timing does not reveal who has an account.
-        hasher.verify(user.password_hash if user and user.password_hash else DUMMY_HASH, password)
+        with hashing:
+            hasher.verify(user.password_hash if user and user.password_hash else DUMMY_HASH, password)
     except VerifyMismatchError:
         user = None
     if user is None or user.password_hash is None:
