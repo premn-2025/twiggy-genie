@@ -17,9 +17,19 @@ busy: set[int] = set()  # users with a turn in progress
 tasks: set[asyncio.Task] = set()  # keeps running turns from being garbage collected
 
 
+class DishButton(BaseModel):
+    """The Add button on a dish card."""
+    dish_id: str = Field(max_length=40)
+    replace_cart: bool = False
+    max_total: float | None = Field(default=None, ge=0, le=100000, description="A higher budget the user accepted")
+    max_eta_min: int | None = Field(default=None, ge=1, le=600, description="A longer wait the user accepted")
+
+
 class ChatIn(BaseModel):
     message: str = Field(default="", max_length=1000)
     confirm: str | None = Field(default=None, max_length=100, description="The confirmation id, when the Confirm button is pressed")
+    dish: DishButton | None = None
+    review: bool = Field(default=False, description="The Review order button")
 
 
 @router.get("")
@@ -37,7 +47,8 @@ def new_chat(token=Depends(web_token), db=Depends(get_db)):
 async def chat(data: ChatIn, authorization: str = Header(), token=Depends(web_token)):
     """Send one message. The reply is a stream of server-sent events."""
     user_id = token.user_id
-    if not data.message.strip() and not data.confirm:
+    button = {"dish": data.dish and data.dish.model_dump()} if data.dish or data.review else None
+    if not data.message.strip() and not data.confirm and not button:
         raise ServiceError("EMPTY_MESSAGE", "Type a message first.", 422)
     if user_id in busy:
         raise ServiceError("BUSY", "Genie is still answering your last message.")
@@ -49,7 +60,7 @@ async def chat(data: ChatIn, authorization: str = Header(), token=Depends(web_to
     async def work():
         """Runs apart from the response, so closing the page does not cut a turn in half."""
         try:
-            usage = await genie.run_turn(user_id, authorization.partition(" ")[2], data.message.strip(), data.confirm, events.put)
+            usage = await genie.run_turn(user_id, authorization.partition(" ")[2], data.message.strip(), data.confirm, events.put, button)
             await events.put({"type": "done", "usage": usage})
         except Exception as error:
             print("chat turn failed:", repr(error), flush=True)

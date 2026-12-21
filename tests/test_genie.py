@@ -3,12 +3,13 @@
 The rest is real: the chat route, the event stream, /mcp and the database.
 """
 import json
+import time
 
 import httpx
 import pytest
 
 from agent import llm
-from agent.decide import Limits, is_vague, is_yes, quantity_only, read_limits
+from agent.decide import Limits, claims_cart_change, is_vague, is_yes, only_looking, quantity_only, read_limits
 from api.db import SessionLocal
 from api.models import Restaurant
 
@@ -53,6 +54,20 @@ def test_limits_in_a_message(text, expected):
     assert read_limits(text) == expected
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("Show me some biryani", True), ("what are my options", True), ("biryani dikhao", True), ("biryani", False),
+    ("show me a dosa and order it", False), ("Get me a masala dosa", False)])
+def test_only_looking(text, expected):
+    assert only_looking(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Added the Veg Dum Biryani from Masala House 60.", True), ("Great choice! I've added it.", True), ("Dosa add kar diya.", True),
+    ("I haven't added anything yet.", False), ("Here are some biryanis to pick from.", False), ("Nothing was added.", False)])
+def test_claims_cart_change(text, expected):
+    assert claims_cart_change(text) is expected
+
+
 # --- whole turns ---
 
 def call(name, **args):
@@ -68,7 +83,7 @@ class Chat:
     def __init__(self, url, monkeypatch, **profile):
         self.base = url.removesuffix("/mcp")
         person = {"password": "long enough", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
-        person["email"] = f"genie-{id(self)}-{len(profile)}@example.com"
+        person["email"] = f"genie-{time.time_ns()}@example.com"
         self.person = person | profile
         response = httpx.post(self.base + "/api/signup", json=self.person)
         assert response.status_code == 200, response.text
@@ -86,16 +101,16 @@ class Chat:
     def get(self, path):
         return httpx.get(self.base + "/api" + path, headers=self.headers).json()
 
-    def send(self, message="", script=(), confirm=None):
+    def send(self, message="", script=(), confirm=None, **button):
         """Send a message and return its events, grouped by type."""
         self.script[:] = script
-        response = httpx.post(self.base + "/api/chat", json={"message": message, "confirm": confirm}, headers=self.headers, timeout=30)
+        response = httpx.post(self.base + "/api/chat", json={"message": message, "confirm": confirm} | button, headers=self.headers, timeout=30)
         assert response.status_code == 200, response.text
         events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
         assert events[-1]["type"] == "done", events
         assert not self.script, "the model was called less often than expected"
         grouped = {"text": "".join(e["text"] for e in events if e["type"] == "text"), "tools": [e["name"] for e in events if e["type"] == "tool" and e["ok"] is not None]}
-        return grouped | {e["type"]: e[e["type"]] for e in events if e["type"] in ("cart", "card", "order", "limits")}
+        return grouped | {e["type"]: e[e["type"]] for e in events if e["type"] in ("cart", "card", "order", "limits", "results")}
 
 
 @pytest.fixture
@@ -235,3 +250,68 @@ def test_search_offers_the_smallest_change(new_user):
     assert "At Rs 200 there is Zed Onion Curry" not in message  # cheaper Zed dishes matched, so there is no need
     message = new_user().get("/restaurants", query="zed", max_price=50, max_eta_min=500).json()["message"]
     assert "At Rs 100 there is Zed Plain Rice from Test Kitchen" in message
+
+
+# --- buttons in the web app ---
+
+def test_add_button_needs_no_model_and_still_asks(chat):
+    user = chat()
+    button = user.send(dish={"dish_id": "plain"})
+    assert button["tools"] == ["add_to_cart", "preview_order"] and button["card"]["cart"]["total"] == 130 and "order" not in button
+    assert user.get("/chat")["messages"][0]["text"] == "Add Zed Plain Rice"
+    assert user.send("yes")["order"]["total"] == 130
+
+
+def test_add_button_cannot_pass_the_safety_rules(chat):
+    user = chat(allergens=["peanut"])
+    refused = user.send(dish={"dish_id": "nutty", "max_total": 5000})
+    assert "contains peanut" in refused["text"] and "card" not in refused and user.get("/cart")["items"] == []
+
+
+def test_review_button_previews_the_cart_again(chat):
+    user = chat()
+    old = user.send("rice", ADD_RICE)["card"]["confirmation_id"]
+    httpx.post(user.base + "/api/cart", json={"dish_id": "plain", "quantity": 2}, headers=user.headers)  # the cart panel's + button
+    assert user.send(confirm=old)["card"]["cart"]["total"] == 230  # the old card cannot be ordered: a new one is shown
+    assert user.send(review=True)["card"]["cart"]["total"] == 230
+
+
+def test_accepting_an_alternative_raises_only_that_limit(chat):
+    user = chat()
+    found = user.send("zed under 50", [call("search_restaurants", query="zed", max_price=50), text("Nothing at that price.")])["results"]
+    option = found["alternatives"][0]
+    assert found["restaurants"] == [] and (option["kind"], option["current"], option["needed"]) == ("budget", 50, 100)
+    added = user.send(dish={"dish_id": option["dish"]["dish_id"], "max_total": 150})
+    assert added["limits"]["max_total"] == 150 and added["card"]["approval_reasons"] == []
+
+
+def test_dish_cards_are_the_search_result(chat):
+    user = chat(diet="veg", allergens=["peanut"], budget=500)
+    results = user.send("zed", [call("search_restaurants", query="zed"), text("Here you go.")])["results"]
+    dishes = [d for r in results["restaurants"] for d in r["dishes"]]
+    assert dishes and all(d["why"][:2] == ["Fits a veg diet", "No declared peanut"] and ("Within ₹500" in d["why"]) == (d["price"] <= 500) for d in dishes)
+    assert results["hidden_count"] > 0 and results["hidden_example"]
+    assert user.get("/chat")["messages"][-1]["results"] == results
+
+
+def test_show_me_never_fills_the_cart(chat):
+    user = chat()
+    reply = user.send("show me plain", [call("add_to_cart", dish_id="plain"), text("Here you go.")])
+    assert "add_to_cart" not in reply["tools"] and user.get("/cart")["items"] == []
+
+
+def test_genie_cannot_claim_a_cart_change_that_did_not_happen(chat):
+    user = chat()
+    user.send("show me zed", [call("search_restaurants", query="zed"), text("Added the plain dish.")])
+    reply = user.get("/chat")["messages"][-1]
+    assert reply["text"].startswith("I haven't changed your cart yet") and user.get("/cart")["items"] == []
+
+
+def test_orders_are_listed_newest_first_and_only_for_their_owner(chat):
+    user = chat()
+    for _ in range(2):
+        user.send(dish={"dish_id": "plain"})
+        user.send("yes")
+    ids = [o["order_id"] for o in user.get("/orders")]
+    assert len(ids) == 2 and ids[0] > ids[1]
+    assert chat(city="Pune", budget=900, diet="veg").get("/orders") == []

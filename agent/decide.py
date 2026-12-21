@@ -3,6 +3,7 @@
 Ask or act:
 - "make it two" acts if the cart has one dish, and asks if it has none or several.
 - "order me something nice" says nothing about the food, so ask one question. Anything more specific acts.
+- "show me some biryani" only looks: the model does not get the cart tool.
 - A pending order is placed only by a clear yes.
 """
 import re
@@ -42,6 +43,18 @@ def quantity_only(text: str) -> int | None:
 def is_vague(text: str) -> bool:
     said = words(text)
     return bool(said) and all(w in VAGUE for w in said) and not set(said) <= {"hi", "hello", "hey"}
+
+
+def only_looking(text: str) -> bool:
+    """True for "show me some biryani": the user wants to choose, so Genie must not add anything."""
+    text = " ".join(words(text))
+    return bool(re.search(r"\b(?:show|options|dikhao)\b", text)) and not re.search(r"\b(?:add|order|buy|get me|mangao)\b", text)
+
+
+def claims_cart_change(text: str) -> bool:
+    """True if a reply says the cart was changed: "Added the biryani", "I've swapped it", "add kar diya"."""
+    did = r"(?:added|removed|swapped|replaced|updated|changed)"
+    return bool(re.search(rf"(?:^|[.!?:]\s+|\bi(?:['’]ve| have)?\s+(?:just |also )?){did}\b|\b(?:add kar|daal|jod) diya\b", text.strip().lower()))
 
 
 @dataclass

@@ -6,7 +6,7 @@ The model picks dishes. Code does everything that matters for safety and money:
 - every changed cart ends in a preview card, and only a clear yes to that card places the order
 - above the budget or Rs 2,000, a second yes to the amount is needed
 
-emit(event) sends one event to the browser: text, tool, cart, card, order or error.
+emit(event) sends one event to the browser: text, tool, results, cart, card, order or error.
 """
 import json
 import os
@@ -22,7 +22,8 @@ from agent import decide, llm
 from api import commerce
 from api.db import SessionLocal
 from api.errors import ServiceError
-from api.models import ChatSession
+from api.models import ChatSession, Dish
+from api.safety import clean
 
 MAX_TOOL_CALLS = 6
 HISTORY_FOR_MODEL = 8  # messages
@@ -32,11 +33,13 @@ CHANGES_CART = {"add_to_cart", "place_order"}
 PROMPT = """You are Genie, the ordering assistant of Twiggy, a food delivery app. Use the tools to find food and fill the cart.
 
 - Act when a search gives a dish that fits. Choose the best match and add it. Do not ask for permission to add it.
+- If the user asks to see options ("show me"), search and let them choose from the cards. Do not add anything.
+- The app shows the dishes a search found as cards, with price, rating and time. Do not list or repeat them.
 - Ask one short question only when the answer changes what gets ordered. Never ask more than one.
 - After you change the cart, the app itself shows a preview and asks the user to confirm. Do not ask them to confirm, and never say an order is placed.
 - If the note says dishes were hidden, tell the user which allergy or diet hid them. Never say those dishes are unavailable or not found.
-- Then search once more, more widely, and offer one real alternative from the results. Only mention dishes a tool returned. Do not add a different kind of dish without asking.
-- If the search says no dish matches every word, tell the user and ask before choosing a near match. Offer at most three.
+- Only mention dishes a tool returned, and only say you did something if a tool did it. Do not add a different kind of dish without asking.
+- If the search says no dish matches every word, tell the user and ask before choosing a near match.
 - If a tool says UNTRACKED_ALLERGEN, stop. Say we have no data on that allergen, and that only the button in the cart panel lets them accept the risk.
 - To change a dish, use replace_dish_id with a dish from the same restaurant (get_menu). "Less spicy" means a lower spice number than the current dish.
 - quantity is the total wanted. "For two" means quantity 2.
@@ -87,6 +90,19 @@ def rupees(amount: float) -> str:
     return f"₹{amount:,.0f}" if amount == int(amount) else f"₹{amount:,.2f}"
 
 
+def button_text(db, dish: dict | None) -> str:
+    """What a button press looks like in the chat."""
+    if dish is None:
+        return "Review my order"
+    row = db.get(Dish, dish["dish_id"])
+    text = f"Add {clean(row.name)}" if row else "Add this dish"
+    if dish["max_total"] is not None:
+        text += f", up to {rupees(dish['max_total'])}"
+    if dish["max_eta_min"] is not None:
+        text += f", within {dish['max_eta_min']} minutes"
+    return text
+
+
 def items_text(cart: dict) -> str:
     return ", ".join(f"{i['quantity']} × {i['name']}" for i in cart["items"])
 
@@ -114,7 +130,12 @@ def compact(name: str, result) -> str:
     def dish(d):
         return {"id": d["dish_id"], "name": d["name"], "price": d["price"], "type": d["food_type"], "spice": d["spice"], "eta": d["eta_min"]}
     if name == "search_restaurants":
-        result = {"note": result["message"], "restaurants": [
+        note = result["message"]
+        if not result["restaurants"]:
+            # Seen in testing: a model claimed it had searched "without that restriction" and named a dish it never found.
+            note += (" You found no dishes, so do not name one as if you had. The user's limits always apply and cannot be switched off. "
+                     "Either search for a different kind of dish now, or tell the user why nothing fits and ask what else they would like.")
+        result = {"note": note, "restaurants": [
             {"id": r["restaurant_id"], "name": r["name"], "open": r["open_now"], "rating": r["rating"], "dishes": [dish(d) for d in r["dishes"]]}
             for r in result["restaurants"]]}
     elif name == "get_menu":
@@ -150,6 +171,10 @@ class Turn:
         self.reply["text"] += text
         await self.emit({"type": "text", "text": text})
 
+    async def replace_text(self, text: str):
+        self.reply["text"] = text
+        await self.emit({"type": "text", "text": text, "replace": True})
+
     async def tool(self, name: str, args: dict):
         """Call a tool through /mcp, show it in the trace, and keep the cart panel up to date."""
         step = {"name": name, "args": {k: v for k, v in args.items() if v not in (None, "", [], False)}, "ok": None, "summary": ""}
@@ -159,6 +184,9 @@ class Turn:
         result = await self.call_mcp(name, args)
         step["ok"], step["summary"] = not isinstance(result, str), summary(name, result)
         await self.emit({"type": "tool", "number": number, **step})
+        if step["ok"] and name == "search_restaurants" and (result["restaurants"] or result["alternatives"] or result["hidden_count"]):
+            self.reply["results"] = result  # the cards show exactly what the tool returned, never the model's words
+            await self.emit({"type": "results", "results": result})
         if step["ok"] and name in CHANGES_CART:
             self.cart_changed = name == "add_to_cart"
             await self.send_cart()
@@ -205,6 +233,17 @@ class Turn:
         self.reply["order"] = order
         await self.emit({"type": "order", "order": order})
         await self.say(f"Done. Order {order['order_id']} is placed with {order['restaurant']}, about {order['eta_min']} minutes.")
+
+    async def add_dish(self, dish: dict):
+        """The Add button on a dish card. The user picked the dish, so no model is needed."""
+        if dish["max_total"] is not None or dish["max_eta_min"] is not None:  # they accepted a higher budget or a longer wait
+            await core(commerce.set_preferences, self.user_id, dish["max_total"], dish["max_eta_min"])
+            await self.emit({"type": "limits", "limits": (await core(commerce.view_limits, self.user_id)).model_dump()})
+        result = await self.tool("add_to_cart", {"dish_id": dish["dish_id"], "replace_cart": dish["replace_cart"]})
+        if isinstance(result, str):
+            await self.say(result.partition(": ")[2])
+        else:
+            await self.preview()
 
     async def set_quantity(self, number: int):
         """"Make it two": code can do this without a model."""
@@ -261,9 +300,12 @@ def for_model(tools) -> list[dict]:
             for t in tools if t.name not in ("place_order", "preview_order")]
 
 
-async def run_turn(user_id: int, token: str, message: str, confirm_id: str | None, emit):
-    """message is what the user typed. confirm_id is set instead when they pressed Confirm on a card."""
+async def run_turn(user_id: int, token: str, message: str, confirm_id: str | None, emit, button: dict | None = None):
+    """message is what the user typed. confirm_id is set instead when they pressed Confirm on a card,
+    and button when they pressed Add on a dish or Review order: {"dish": {...} or None}."""
     history, pending = await core(load_chat, user_id)
+    if button:
+        message = await core(button_text, button["dish"])
     history.append({"role": "user", "text": "Yes, place it" if confirm_id else message})
     async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=60) as http:
         async with Client(streamable_http_client(mcp_url(), http_client=http)) as mcp:
@@ -273,7 +315,10 @@ async def run_turn(user_id: int, token: str, message: str, confirm_id: str | Non
 
             turn = Turn(user_id, emit, call_mcp)
             try:
-                await decide_turn(turn, mcp, history, pending, message, confirm_id)
+                if button:  # like any new message, this drops the waiting preview
+                    await (turn.add_dish(button["dish"]) if button["dish"] else turn.preview())
+                else:
+                    await decide_turn(turn, mcp, history, pending, message, confirm_id)
             except llm.ModelUnavailable:
                 await turn.say("My language model is busy or out of its free quota right now. Please try again in a minute.")
             history.append(turn.reply)
@@ -310,9 +355,15 @@ async def decide_turn(turn: Turn, mcp, history, pending, message, confirm_id):
         await turn.say("What do you feel like: something spicy, a biryani, a light meal or a dessert?")
         return
 
-    await turn.ask_model(history, for_model((await mcp.list_tools()).tools), asked_before)
+    looking = decide.only_looking(message)
+    tools = [t for t in for_model((await mcp.list_tools()).tools) if not (looking and t["function"]["name"] == "add_to_cart")]
+    await turn.ask_model(history, tools, asked_before and not looking)
     if turn.cart_changed:
         if (await core(commerce.view_cart, turn.user_id)).items:
             await turn.preview()
+    elif decide.claims_cart_change(turn.reply["text"]):
+        # Seen in testing: the model said "Added the biryani" without calling the tool. The app knows what ran, so it corrects the words.
+        await turn.replace_text("I haven't changed your cart yet. " + (
+            "Pick a dish from the cards and I'll check it for you." if "results" in turn.reply else "Tell me which dish you'd like."))
     elif turn.reply["text"].rstrip().endswith("?"):
         turn.pending = {"kind": "asked"}
