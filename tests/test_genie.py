@@ -56,7 +56,10 @@ def test_vague(text, expected):
     ("moongphali se allergy hai aur doodh se allergy nahi hai", Limits(None, ["peanut"])), ("mujhe koi allergy nahi hai", Limits()),
     ("allergic to peanuts and kiwi", Limits(None, ["kiwi", "peanut"])), ("allergic to kiwi and peanuts", Limits(None, ["kiwi", "peanut"])), ("allergic to peanuts and want something spicy", Limits(None, ["peanut"])),
     ("main shakahari hoon, aadhe ghante mein chahiye", Limits("veg", [], None, 30)), ("main veg biryani khana chahta hoon", Limits()),
-    ("मुझे मूंगफली से एलर्जी है, 300 के अंदर", Limits(None, ["peanut"], 300)), ("paneer spicy nahi chahiye", Limits()),
+    ("मुझे मूंगफली से एलर्जी है, 300 के अंदर", Limits(None, ["peanut"], 300)),
+    ("मुझे कुछ तीखा चाहिए, 300 रुपे के अंदर, मूंगफली से आलर्जी है।", Limits(None, ["peanut"], 300)),  # as Whisper wrote it
+    ("Mujhe kuch teekha chahiye, 300 rupee ke andar. Moongphali se allergy hai.", Limits(None, ["peanut"], 300)),
+    ("paneer spicy nahi chahiye", Limits()),
     ("egg biryani, peanut free", Limits(None, ["peanut"])),
     ("I feel like a veg biryani today", Limits()), ("chicken biryani for two", Limits())])
 def test_limits_in_a_message(text, expected):

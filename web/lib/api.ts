@@ -116,6 +116,12 @@ export async function streamChat(body: ChatRequest, onEvent: (event: ChatEvent) 
   if (!finished) throw new Error("The connection dropped before Genie finished. Reload to see the reply.");
 }
 
+/** Sends a recording and returns the words in it. */
+export async function transcribe(audio: Blob, speech: string): Promise<string> {
+  const response = await check(await fetch(`/api/voice?speech=${speech}`, { method: "POST", headers: { "Content-Type": audio.type }, body: audio }));
+  return (await response.json()).text;
+}
+
 export const rupees = (amount: number) => "₹" + amount.toLocaleString("en-IN");
 
 /** Always Indian time, wherever the browser is. */

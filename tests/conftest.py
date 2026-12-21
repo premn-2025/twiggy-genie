@@ -16,6 +16,7 @@ os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + "/twiggy_test"  # mus
 from fastapi.testclient import TestClient  # noqa: E402
 
 from agent.routes import chat_limit  # noqa: E402
+from agent import voice  # noqa: E402
 from api import clock, routes, table_routes  # noqa: E402
 from api.db import SessionLocal  # noqa: E402
 from api.main import app  # noqa: E402
@@ -96,7 +97,7 @@ def url(database):
 
 @pytest.fixture
 def http(database):
-    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit, chat_limit,
+    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit, chat_limit, voice.minute_limit, voice.day_limit,
                   table_routes.start_limit, table_routes.join_limit, table_routes.change_limit):
         limit.counts = {}
     return TestClient(app)

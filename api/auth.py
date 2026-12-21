@@ -129,19 +129,20 @@ def web_token(token: ApiToken = Depends(current_token)) -> ApiToken:
 
 
 class RateLimit:
-    """At most `limit` calls a minute for each key. Kept in memory, which is enough for one server.
+    """At most `limit` calls a minute (or another time) for each key. Kept in memory, which is enough for one server.
 
     Keys are never IP addresses. Behind a proxy the address comes from X-Forwarded-For, which a caller can fake.
     """
 
-    def __init__(self, limit: int):
-        self.limit, self.window, self.counts, self.lock = limit, 0, {}, threading.Lock()
+    def __init__(self, limit: int, seconds: int = 60, message: str = "Too many requests. Try again in a minute."):
+        self.limit, self.seconds, self.message = limit, seconds, message
+        self.window, self.counts, self.lock = 0, {}, threading.Lock()
 
     def hit(self, key: str = "everyone"):
         with self.lock:
-            window = int(time.time() // 60)
+            window = int(time.time() // self.seconds)
             if window != self.window:
                 self.window, self.counts = window, {}
             self.counts[key] = self.counts.get(key, 0) + 1
             if self.counts[key] > self.limit:
-                raise ServiceError("RATE_LIMITED", "Too many requests. Try again in a minute.", 429)
+                raise ServiceError("RATE_LIMITED", self.message, 429)

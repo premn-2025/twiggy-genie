@@ -28,6 +28,7 @@
 .voice button { min-width: 38px; min-height: 46px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: var(--soft); }
 .voice .language { font-size: 13px; font-weight: 650; }
 .voice .mic.on { background: var(--orange-soft, #fdeee6); color: var(--orange-dark); }
+.voice .length { min-width: 34px; color: var(--orange-dark); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 .voiceNote { position: absolute; left: 14px; bottom: calc(100% + 6px); max-width: calc(100% - 28px); padding: 5px 12px; border-radius: 10px; background: var(--espresso); color: #fff; font-size: 13px; }
 .send { width: 46px; padding: 0; border-color: var(--orange); border-radius: 17px; background: var(--orange); }
 .send:hover:not(:disabled) { border-color: #ff8049; background: #ff8049; }

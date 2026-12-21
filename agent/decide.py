@@ -20,9 +20,9 @@ TENS = {"bees": 20, "tees": 30, "chalis": 40, "chalees": 40, "pachas": 50, "saat
 # Hindi script, for the words that carry a limit or a yes. The rest is left to the model.
 HINDI = {"मूंगफली": "moongphali", "मूँगफली": "moongphali", "काजू": "kaju", "बादाम": "badam", "अखरोट": "akhrot", "पिस्ता": "pista", "दूध": "doodh", "दही": "dahi",
          "पनीर": "paneer", "घी": "ghee", "मक्खन": "makhan", "अंडे": "ande", "अंडा": "anda", "गेहूं": "wheat", "मैदा": "maida", "आटा": "atta", "झींगा": "jhinga",
-         "मछली": "machli", "सोया": "soya", "तिल": "til", "सरसों": "sarson", "एलर्जी": "allergy", "नहीं": "nahi", "मत": "mat", "बिना": "bina", "हाँ": "haan", "हां": "haan",
+         "मछली": "machli", "सोया": "soya", "तिल": "til", "सरसों": "sarson", "एलर्जी": "allergy", "आलर्जी": "allergy", "अलर्जी": "allergy", "एलर्जि": "allergy", "मुंखफली": "moongphali", "नहीं": "nahi", "मत": "mat", "बिना": "bina", "हाँ": "haan", "हां": "haan",
          "जी": "ji", "ठीक": "theek", "है": "hai", "हूँ": "hoon", "हूं": "hoon", "मैं": "main", "मुझे": "mujhe", "शाकाहारी": "shakahari", "वेज": "veg", "जैन": "jain",
-         "के": "ke", "से": "se", "कम": "kam", "तक": "tak", "अंदर": "andar", "में": "mein", "और": "aur", "या": "ya", "रुपये": "rupaye", "रुपए": "rupaye", "मिनट": "minute",
+         "के": "ke", "से": "se", "कम": "kam", "तक": "tak", "अंदर": "andar", "में": "mein", "और": "aur", "या": "ya", "रुपये": "rupaye", "रुपए": "rupaye", "रुपे": "rupaye", "रूपे": "rupaye", "रुपया": "rupaye", "मिनट": "minute",
          "कर": "kar", "दो": "do", "ऑर्डर": "order", "कुछ": "kuch", "दिखाओ": "dikhao",
          # Speech recognition also writes English words in Hindi script.
          "पीनट": "peanut", "पीनट्स": "peanuts", "नट": "nut", "नट्स": "nuts", "मिल्क": "milk", "डेयरी": "dairy", "चीज़": "cheese", "एग": "egg", "ग्लूटेन": "gluten",

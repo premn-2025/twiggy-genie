@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from agent.routes import router as chat_router
+from agent.voice import router as voice_router
 from api.db import engine
 from api.errors import ServiceError
 from api.mcp_server import mcp, mcp_app
@@ -22,6 +23,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(chat_router)
+app.include_router(voice_router)
 app.include_router(table_router)
 
 

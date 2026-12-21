@@ -38,8 +38,8 @@ export default function Composer({ placeholder, focusOnLoad = false }: { placeho
         }}
       />
       <VoiceButton
-        disabled={busy} draft={draft} onNote={setVoiceNote}
-        onText={(text) => { setDraft(text); setSpoken(true); }}
+        disabled={busy} onNote={setVoiceNote}
+        onText={(heard) => { setDraft((typed) => `${typed.trim()} ${heard}`.trim().slice(0, 1000)); setSpoken(true); }}
       />
       <button type="submit" className="send" disabled={busy || !draft.trim()} aria-label="Send"><ArrowUp aria-hidden="true" /></button>
       {voiceNote && <p className="voiceNote" role="status">{voiceNote}</p>}

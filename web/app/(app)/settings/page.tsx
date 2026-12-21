@@ -14,6 +14,11 @@ export default function Settings() {
         <h2>Account</h2>
         <LogOutButton />
       </section>
+      <section className="block" id="privacy">
+        <h2>Privacy</h2>
+        <p><b>Voice.</b> The microphone is on only while you record. The recording goes to our server and on to Groq, a company in the United States, which turns it into text. We don&apos;t store it. Groq says it doesn&apos;t either, except for up to 30 days when it looks into errors or misuse.</p>
+        <p><b>Chat.</b> Your messages, city, limits and cart go to the AI models that answer you, run by Groq and Google. Your email and password never do.</p>
+      </section>
       <section className="block">
         <details>
           <summary>Photo credits</summary>

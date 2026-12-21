@@ -12,7 +12,8 @@ export const maxDuration = 60; // seconds: a chat reply, or waking the free serv
 async function forward(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const token = request.cookies.get(COOKIE)?.value;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const type = request.headers.get("Content-Type") ?? "";
+  const headers: Record<string, string> = { "Content-Type": type.startsWith("audio/") ? type : "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   const tableToken = request.cookies.get(TABLE_COOKIE)?.value;
   if (tableToken) headers["X-Table-Token"] = tableToken;
@@ -22,7 +23,7 @@ async function forward(request: NextRequest) {
     answer = await fetch(API_URL + pathname + search, {
       method: request.method,
       headers,
-      body: request.method === "GET" ? undefined : await request.text(),
+      body: request.method === "GET" ? undefined : await request.arrayBuffer(), // bytes, because a voice recording is not text
       cache: "no-store",
     });
   } catch {

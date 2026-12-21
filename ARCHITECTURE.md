@@ -78,6 +78,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | `agent/llm.py` | Streams one answer. Tries `gpt-oss-120b` on Groq, then `gpt-oss-20b` on Groq, then Gemini, moving on when one fails or is out of quota |
 | `agent/genie.py` | Runs one chat turn |
 | `agent/routes.py` | `/api/chat`: sends each step to the browser as it happens |
+| `agent/voice.py` | `/api/voice`: turns a recording into text with Whisper, and returns only the words |
 
 One turn, in order:
 
@@ -169,3 +170,6 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | If the model's quota runs out after it changed the cart, the preview is still shown. In a browser test the cart had changed but the user only saw "busy" |
 | 21 Dec 2026 | Safe Table guests join a shared dish themselves. If one person could add others, they could also raise what the others pay |
 | 21 Dec 2026 | Weather only chooses search words. The normal search still picks the dishes, so a suggestion can never include a blocked one |
+| 21 Dec 2026 | Voice uses MediaRecorder and Whisper on our server instead of the browser's speech recognition, which stops at pauses and is missing or blocked in Firefox and Brave |
+| 21 Dec 2026 | The browser does not upload a silent recording, and the server drops segments Whisper marks as not speech. In a test Whisper turned silence into a Hindi word |
+| 21 Dec 2026 | For Hinglish, Whisper is told the language is English and given an example in Roman letters. With the language set to Hindi it wrote Hindi script every time |
