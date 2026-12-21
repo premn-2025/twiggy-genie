@@ -1,26 +1,30 @@
 "use client";
 // What a search returned: dish cards, or the smallest change that would find something.
-import { ArrowRight, Clock, ShieldCheck, Wallet } from "lucide-react";
+import { Check, Clock, ShieldCheck, Wallet } from "lucide-react";
 import { Alternative, Results, rupees } from "@/lib/api";
 import { useApp } from "@/lib/store";
+import FoodImage from "./FoodImage";
 import { DishRow, picks } from "./DishCard";
 
+/** One limit changed, and what that gets. The server works out every number and check here. */
 function Option({ option }: { option: Alternative }) {
   const { addDish, busy } = useApp();
+  const { dish, needed, extra } = option;
   const budget = option.kind === "budget";
-  const text = budget ? `up to ${rupees(option.needed)}` : `within ${option.needed} minutes`;
+  const text = budget ? `up to ${rupees(needed)}` : `within ${needed} minutes`;
   return (
-    <button
-      className="option" disabled={busy}
-      onClick={() => addDish(option.dish, option, budget ? { max_total: option.needed } : { max_eta_min: option.needed }, `, ${text}`)}
-    >
-      {budget ? <Wallet aria-hidden="true" /> : <Clock aria-hidden="true" />}
-      <span>
-        <b>{budget ? `Raise the budget from ${rupees(option.current)} to ${rupees(option.needed)}` : `Wait ${option.needed} minutes instead of ${option.current}`}</b>
-        {" "}and get {option.dish.name} from {option.restaurant}
-      </span>
-      <ArrowRight aria-hidden="true" />
-    </button>
+    <article className="option">
+      <span className="thumb"><FoodImage name={dish.name} sizes="76px" /></span>
+      <div>
+        <h5>{dish.name}</h5>
+        <p className="fine">{option.restaurant}</p>
+        <p className="facts"><span><Wallet aria-hidden="true" />{rupees(dish.price)}</span><span><Clock aria-hidden="true" />{dish.eta_min} min</span></p>
+        <ul className="why">{dish.why.map((reason) => <li key={reason}><Check aria-hidden="true" />{reason}</li>)}</ul>
+      </div>
+      <button disabled={busy} onClick={() => addDish(dish, option, budget ? { max_total: needed } : { max_eta_min: needed }, `, ${text}`)}>
+        {budget ? `Raise my limit by ${rupees(extra)} and add` : `Wait ${extra} more minutes and add`}
+      </button>
+    </article>
   );
 }
 

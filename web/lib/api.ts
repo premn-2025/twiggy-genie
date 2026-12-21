@@ -47,7 +47,7 @@ export type Dish = {
   eta_min: number;
   why: string[];
 };
-export type Alternative = { kind: "budget" | "time"; current: number; needed: number; dish: Dish; restaurant_id: string; restaurant: string };
+export type Alternative = { kind: "budget" | "time"; current: number; needed: number; extra: number; dish: Dish; restaurant_id: string; restaurant: string };
 export type Results = {
   restaurants: { restaurant_id: string; name: string; open_now: boolean; rating: number; dishes: Dish[] }[];
   message: string;

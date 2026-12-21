@@ -5,14 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Composer from "@/components/Composer";
-import { differentDishes, DishRow, Pick, picks } from "@/components/DishCard";
+import { differentDishes, DishRow, DishSkeletons, Pick, picks } from "@/components/DishCard";
 import { statusName } from "@/components/OrderTracker";
 import { api, Results, words } from "@/lib/api";
 import { isActive, useApp } from "@/lib/store";
 
 const CRAVINGS = [
   { name: "South Indian favourites", photo: "masala-dosa", ask: "Show me some South Indian dishes" },
-  { name: "Spicy cravings", photo: "chettinad-chicken", vegPhoto: "chilli-paneer", ask: "Show me something really spicy" },
+  { name: "Spicy cravings", photo: "chilli-paneer", ask: "Show me something really spicy" },
   { name: "Comfort food", photo: "dal-makhani", ask: "Show me some North Indian comfort food" },
   { name: "Easy on the budget", photo: "vada-pav", ask: "Show me something good under ₹200" },
   { name: "Something sweet", photo: "gulab-jamun", ask: "Show me some desserts" },
@@ -81,9 +81,9 @@ export default function Discover() {
       <section>
         <h2>Start with a craving</h2>
         <div className="cravings">
-          {CRAVINGS.map(({ name, photo, vegPhoto, ask }) => (
+          {CRAVINGS.map(({ name, photo, ask }) => (
             <button key={name} disabled={busy} onClick={() => send({ message: ask }, ask)}>
-              <Image src={`/food/${vegPhoto && profile!.diet !== "nonveg" ? vegPhoto : photo}.webp`} alt="" fill sizes="(max-width: 760px) 45vw, 260px" />
+              <Image src={`/food/${photo}.webp`} alt="" fill sizes="(max-width: 760px) 45vw, 260px" />
               <span>{name}</span>
             </button>
           ))}
@@ -114,7 +114,7 @@ export default function Discover() {
         <section>
           <h2>{found?.title ?? `Finding dishes in ${profile!.city}`}</h2>
           <p className="sub">Each one fits your saved diet, allergies and budget.</p>
-          {found ? <DishRow dishes={found.dishes} /> : <div className="dishes" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="dish skeleton" />)}</div>}
+          {found ? <DishRow dishes={found.dishes} /> : <DishSkeletons />}
         </section>
       )}
     </div>

@@ -11,7 +11,7 @@ export default function ReplaceCart() {
     else dialog.current?.close();
   }, [replacing]);
   return (
-    <dialog ref={dialog} className="ask" aria-labelledby="replace-title" onClose={() => answerReplace(false)}>
+    <dialog ref={dialog} className="replace" aria-labelledby="replace-title" onClose={() => answerReplace(false)}>
       {replacing && cart && (
         <>
           <h2 id="replace-title">Start a new cart?</h2>

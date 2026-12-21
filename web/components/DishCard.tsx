@@ -62,6 +62,19 @@ export default function DishCard({ dish }: { dish: Pick }) {
   );
 }
 
+export function DishSkeletons() {
+  return (
+    <div className="dishes" role="status" aria-label="Loading dishes">
+      {[0, 1, 2, 3, 4].map((n) => (
+        <div key={n} className="dish skeleton" aria-hidden="true">
+          <div className="photo" />
+          <div className="about"><i /><i /><i /><i /><div className="buy"><i /><i /></div></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DishRow({ dishes }: { dishes: Pick[] }) {
   return (
     <>

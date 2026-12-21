@@ -75,6 +75,8 @@ label { font-weight: 600; font-size: 14px; }
 .fields { display: grid; gap: 8px; }
 .fields > input, .fields > .pair, .fields > fieldset, .fields [data-step] > input { margin-bottom: 14px; }
 .fields [data-step] { display: grid; gap: 8px; }
+.fields #other { margin-bottom: 0; }
+#other-note { margin-bottom: 14px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: end; }
 .pair > div { display: grid; gap: 8px; }
 fieldset { border: 0; }
