@@ -1,6 +1,7 @@
 """Talks to a chat model through the OpenAI-style API that both Groq and Gemini offer.
 
-Groq is used first. If it fails or its free limit is used up, the same request goes to Gemini.
+The large model on Groq is used first. If it fails or its free limit is used up, the same request goes to the small
+model on Groq, which has a limit of its own, and then to Gemini.
 """
 import json
 import os
@@ -18,9 +19,10 @@ class Provider:
 
 
 def providers() -> list[Provider]:
+    groq_url, groq_key = "https://api.groq.com/openai/v1", os.environ.get("GROQ_API_KEY", "").strip()
     options = [
-        Provider("groq", "https://api.groq.com/openai/v1", os.environ.get("GROQ_API_KEY", "").strip(),
-                 os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")),
+        Provider("groq", groq_url, groq_key, os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")),
+        Provider("groq", groq_url, groq_key, os.environ.get("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")),
         Provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai", os.environ.get("GEMINI_API_KEY", "").strip(),
                  os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")),
     ]
@@ -44,7 +46,7 @@ async def complete(messages: list[dict], tools: list[dict], on_text) -> tuple[di
         try:
             return await stream(provider, messages, tools, pass_on)
         except (httpx.HTTPError, ModelUnavailable) as error:
-            problems.append(f"{provider.name}: {error}")
+            problems.append(f"{provider.model}: {error}")
             if started:  # half a reply is already on screen, so do not start a second one
                 break
     print("model unavailable:", "; ".join(problems) or "no API key set", flush=True)
