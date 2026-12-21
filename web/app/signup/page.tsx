@@ -3,6 +3,7 @@
 import { FormEvent, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import AuthShell from "@/components/AuthShell";
+import PasswordField from "@/components/PasswordField";
 import { AllergyField, DietField, PlaceAndBudget, readProfile } from "@/components/PreferenceFields";
 import SwitchLink from "@/components/SwitchLink";
 import { api, ApiError, nextPage } from "@/lib/api";
@@ -46,8 +47,7 @@ export default function SignupPage() {
         <div data-step="0" hidden={step !== 0}>
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="email" required />
-          <label htmlFor="password">Password, at least 8 characters</label>
-          <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+          <PasswordField id="password" label="Password" isNew />
         </div>
         <div data-step="1" hidden={step !== 1}><PlaceAndBudget /></div>
         <div data-step="2" hidden={step !== 2}><DietField /></div>

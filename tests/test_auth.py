@@ -4,13 +4,13 @@ from datetime import timedelta
 from sqlalchemy import select, update
 
 from api import clock, routes
-from api.auth import find_token
+from api.auth import SHARED_LOGINS, find_token
 from api.db import SessionLocal
 from api.models import ApiToken, User
 from data.importer import TEST_PASSWORD, TEST_USERS, add_test_users
 from tests.conftest import Client
 
-PERSON = {"password": "long enough", "diet": "veg", "allergens": ["Groundnuts"], "city": "bangalore", "budget": 500}
+PERSON = {"password": "tasty lunch 42", "diet": "veg", "allergens": ["Groundnuts"], "city": "bangalore", "budget": 500}
 
 
 def sign_up(http, email):
@@ -117,3 +117,46 @@ def test_test_logins_work_and_are_put_back(http):
     with SessionLocal() as db:
         add_test_users(db)
     assert user.get("/profile").json() == {"diet": "nonveg", "allergens": ["shellfish"], "city": "Pune", "budget": 600}
+
+
+def test_weak_passwords_are_refused_at_signup(http):
+    def problem(password, email="priya.nair+food@example.com"):
+        return http.post("/api/signup", json=PERSON | {"email": email, "password": password}).json()
+    for weak in ("short1", "onlyletters", "1234567890", "password1", "Password@1", "Welcome123!", "PriyaNair2026", "my-priya.nair-9"):
+        assert problem(weak)["code"] == "WEAK_PASSWORD", weak
+    assert "token" in problem("mango lassi 7")
+    assert "token" in problem("alpaca-hill-9", email="al@example.com")  # a two-letter name is too short to count
+
+
+def test_change_password(http):
+    user = sign_up(http, "changer@example.com")
+    other = Client(http, http.post("/api/login", json={"email": "changer@example.com", "password": PERSON["password"]}).json()["token"])
+    assistant = Client(http, user.post("/mcp-token").json()["token"])
+
+    def change(current, new, who=user):
+        return who.post("/password", current_password=current, new_password=new)
+    assert change("wrong", "mango lassi 7").status_code == 403
+    assert change(PERSON["password"], "password1").json()["code"] == "WEAK_PASSWORD"
+    assert change(PERSON["password"], PERSON["password"]).status_code == 422
+    assert change(PERSON["password"], "mango lassi 7", who=assistant).json()["code"] == "WEB_LOGIN_REQUIRED"
+    assert change(PERSON["password"], "mango lassi 7").status_code == 204
+    assert user.get("/cart").status_code == 200  # this login stays
+    assert other.get("/cart").status_code == assistant.get("/cart").status_code == 401  # everything else is logged out
+    assert http.post("/api/login", json={"email": "changer@example.com", "password": PERSON["password"]}).status_code == 401
+    assert http.post("/api/login", json={"email": "changer@example.com", "password": "mango lassi 7"}).status_code == 200
+
+
+def test_current_password_cannot_be_guessed_quickly(http, monkeypatch):
+    user = sign_up(http, "guess@example.com")
+    monkeypatch.setattr(routes.email_limit, "limit", 3)
+    assert [user.post("/password", current_password="no", new_password="mango lassi 7").status_code for _ in range(4)] == [403] * 3 + [429]
+
+
+def test_shared_test_logins_keep_their_password(http):
+    assert SHARED_LOGINS == {person.email for person in TEST_USERS}
+    for person in TEST_USERS:
+        person.city = "Pune"
+    with SessionLocal() as db:
+        add_test_users(db)
+    user = Client(http, http.post("/api/login", json={"email": "veg@example.com", "password": TEST_PASSWORD}).json()["token"])
+    assert user.post("/password", current_password=TEST_PASSWORD, new_password="mango lassi 7").json()["code"] == "SHARED_LOGIN"

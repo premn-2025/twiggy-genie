@@ -173,3 +173,5 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | Voice uses MediaRecorder and Whisper on our server instead of the browser's speech recognition, which stops at pauses and is missing or blocked in Firefox and Brave |
 | 21 Dec 2026 | The browser does not upload a silent recording, and the server drops segments Whisper marks as not speech. In a test Whisper turned silence into a Hindi word |
 | 21 Dec 2026 | For Hinglish, Whisper is told the language is English and given an example in Roman letters. With the language set to Hindi it wrote Hindi script every time |
+| 21 Dec 2026 | Password rules are checked by `check_password` in `api/auth.py`, at sign-up and at a change, but not at login, so older accounts still work. Common passwords come from the UK NCSC's public list, in `api/common_passwords.txt` |
+| 21 Dec 2026 | Changing the password logs out every other token of that account, assistants included. The shared test logins refuse the change, or one visitor could lock out the rest |

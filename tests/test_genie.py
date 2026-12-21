@@ -101,7 +101,7 @@ def text(words):
 class Chat:
     def __init__(self, url, monkeypatch, **profile):
         self.base = url.removesuffix("/mcp")
-        person = {"password": "long enough", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
+        person = {"password": "tasty lunch 42", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
         person["email"] = f"genie-{time.time_ns()}@example.com"
         self.person = person | profile
         response = httpx.post(self.base + "/api/signup", json=self.person)

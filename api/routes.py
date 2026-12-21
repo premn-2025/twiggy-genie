@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from api import auth, clock, commerce, weather
 from api.auth import current_token, get_db, web_token
-from api.schemas import Allergens, CartOut, ChatLimits, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
+from api.schemas import Allergens, CartOut, ChatLimits, Diet, Login, MenuOut, OrderOut, PasswordChange, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
 router = APIRouter(prefix="/api")
 signup_limit = auth.RateLimit(30)  # for the whole server
@@ -59,6 +59,12 @@ def login(data: Login, db=Depends(get_db)) -> TokenOut:
     email_limit.hit(data.email.lower())
     login_limit.hit()
     return TokenOut(token=auth.login(db, data.email, data.password))
+
+
+@router.post("/password", status_code=204)
+def change_password(data: PasswordChange, token=Depends(web_token), db=Depends(get_db)):
+    email_limit.hit(f"user {token.user_id}")  # so a borrowed screen cannot be used to guess the current one
+    auth.change_password(db, token, data.current_password, data.new_password)
 
 
 @router.post("/logout", status_code=204)

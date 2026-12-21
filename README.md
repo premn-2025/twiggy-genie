@@ -56,7 +56,7 @@ What we assume where the dataset is silent:
 | `veg@example.com` | `twiggy-test-2026` | Veg, peanut allergy, Bengaluru, ₹500 |
 | `nonveg@example.com` | `twiggy-test-2026` | Eats everything, shellfish allergy, Chennai, ₹600 |
 
-These accounts are shared, so someone else may have left a cart or an order in them. For a clean start, sign up: any email works and none is sent. The data importer creates both accounts, and puts their profiles back to the table above each time it runs.
+These accounts are shared, so someone else may have left a cart or an order in them. Their password can't be changed. For a clean start, sign up: any email works and none is sent. The data importer creates both accounts, and puts their profiles back to the table above each time it runs.
 
 ## Get a test token
 
@@ -109,7 +109,7 @@ The API, the MCP server, Genie and the web app are all deployed.
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | Done: sign-up, login and a food preferences page with editable allergies |
+| M1 Auth and profile | Done: sign-up, login, password change and a food preferences page with editable allergies. New passwords need 8 characters, a letter and a number, and can't be a common one or contain the name in the email |
 | M2 Commerce API | Done |
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
 | M4 Genie agent | Done: streaming chat, live cart, dish cards, and a confirmation before every order |

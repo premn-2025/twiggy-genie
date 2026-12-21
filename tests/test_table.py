@@ -35,7 +35,7 @@ class Seat:
 def table(http):
     """table(host profile, guest, guest...) returns the seats, with the test restaurant already chosen."""
     def make(*guests, choose=True, **profile):
-        person = {"email": f"host-{time.time_ns()}@example.com", "password": "long enough", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
+        person = {"email": f"host-{time.time_ns()}@example.com", "password": "tasty lunch 42", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
         token = http.post("/api/signup", json=person | profile).json()["token"]
         login = {"Authorization": f"Bearer {token}"}
         table_id = http.post("/api/tables", headers=login, json={"name": "Friday lunch", "host_name": "Asha"}).json()["id"]

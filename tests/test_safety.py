@@ -21,7 +21,7 @@ def user_id(client):
 
 
 def sign_up(http, email, **profile):
-    person = {"email": email, "password": "long enough", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 900}
+    person = {"email": email, "password": "tasty lunch 42", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 900}
     return Client(http, http.post("/api/signup", json=person | profile).json()["token"])
 
 

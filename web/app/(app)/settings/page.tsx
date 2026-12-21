@@ -1,3 +1,4 @@
+import ChangePassword from "@/components/ChangePassword";
 import ConnectAssistant from "@/components/ConnectAssistant";
 import LogOutButton from "@/components/LogOutButton";
 import { photoCredits } from "@/lib/food";
@@ -12,6 +13,7 @@ export default function Settings() {
       <section className="block" id="connect"><ConnectAssistant url={mcpUrl} /></section>
       <section className="block">
         <h2>Account</h2>
+        <ChangePassword />
         <LogOutButton />
       </section>
       <section className="block" id="privacy">

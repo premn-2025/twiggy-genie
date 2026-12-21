@@ -5,15 +5,17 @@ A token is a random string. Only its SHA-256 hash is stored, so a leaked databas
 change the profile or approve an expensive order.
 """
 import hashlib
+import re
 import secrets
 import threading
 import time
 from datetime import timedelta
+from pathlib import Path
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, Header
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from api import clock
@@ -27,6 +29,9 @@ from api.vocab import normalise_allergens
 hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 hashing = threading.Semaphore(2)  # each hash uses 19 MB, so a rush of logins must queue
 DUMMY_HASH = hasher.hash("no such user")
+# The most used passwords from the UK NCSC's list, keeping only those that have 8 characters, a letter and a number.
+COMMON_PASSWORDS = set((Path(__file__).parent / "common_passwords.txt").read_text().split())
+SHARED_LOGINS = {"veg@example.com", "nonveg@example.com"}  # the test logins in the README
 CITY_NAMES = {"bangalore": "bengaluru", "bombay": "mumbai", "madras": "chennai", "new delhi": "delhi"}
 
 
@@ -75,7 +80,23 @@ def create_user(db, profile: Profile, email: str, password_hash: str | None, is_
     return user
 
 
+def check_password(password: str, email: str):
+    """The rules for a new password. Old ones are not checked again at login."""
+    plain = re.sub(r"[\W_]", "", password.lower())  # so "Password@1" is as common as "password1"
+    email_name = re.sub(r"[\W_]", "", email.lower().partition("@")[0].partition("+")[0])
+    problem = ""
+    if len(password) < 8 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        problem = "Use a password with 8 or more characters, a letter and a number."
+    elif plain in COMMON_PASSWORDS:
+        problem = "That password is one of the most common ones, so it is easy to guess. Choose a different password."
+    elif len(email_name) >= 3 and email_name in plain:  # a one or two letter name would rule out almost everything
+        problem = "Choose a password that does not contain the name in your email."
+    if problem:
+        raise ServiceError("WEAK_PASSWORD", problem, 422)
+
+
 def signup(db, data: Signup) -> str:
+    check_password(data.password, data.email)
     with hashing:
         password_hash = hasher.hash(data.password)
     try:
@@ -101,6 +122,26 @@ def login(db, email: str, password: str) -> str:
     token = new_token(db, user.id, "web", days=7)
     db.commit()
     return token
+
+
+def change_password(db, token: ApiToken, current: str, new: str):
+    """Set a new password, and log out everything else that uses this account, assistants included."""
+    user = db.get(User, token.user_id)
+    if user.email in SHARED_LOGINS:
+        raise ServiceError("SHARED_LOGIN", "This is a shared test login, so its password can't be changed.", 403)
+    try:
+        with hashing:
+            hasher.verify(user.password_hash, current)
+    except VerifyMismatchError:
+        raise ServiceError("BAD_LOGIN", "Your current password is not right.", 403)  # not 401: the login itself is still good
+    if new == current:
+        raise ServiceError("WEAK_PASSWORD", "The new password is the same as the old one.", 422)
+    check_password(new, user.email)
+    with hashing:
+        user.password_hash = hasher.hash(new)
+    db.execute(update(ApiToken).where(ApiToken.user_id == user.id, ApiToken.id != token.id, ApiToken.revoked_at.is_(None))
+               .values(revoked_at=clock.now()))
+    db.commit()
 
 
 def create_eval_user(db, profile: Profile) -> str:

@@ -18,12 +18,17 @@ class Profile(BaseModel):
 
 class Signup(Profile):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
-    password: str = Field(min_length=8, max_length=200)
+    password: str = Field(max_length=200, description="8 or more characters with a letter and a number. See check_password in auth.py")
 
 
 class Login(BaseModel):
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(max_length=200)
 
 
 class TokenOut(BaseModel):

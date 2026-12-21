@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import AuthShell from "@/components/AuthShell";
+import PasswordField from "@/components/PasswordField";
 import SwitchLink from "@/components/SwitchLink";
 import { api, nextPage } from "@/lib/api";
 
@@ -27,8 +28,7 @@ export default function LoginPage() {
       <form className="fields" onSubmit={submit}>
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required />
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordField id="password" label="Password" />
         {error && <p className="problem" role="alert">{error}</p>}
         <button className="primary wide" disabled={busy}>{busy ? "Logging in" : "Log in"}</button>
       </form>
