@@ -1,0 +1,86 @@
+"""Accounts, tokens and keeping users apart."""
+from datetime import timedelta
+
+from sqlalchemy import select, update
+
+from api import clock, routes
+from api.auth import find_token
+from api.db import SessionLocal
+from api.models import ApiToken, User
+from tests.conftest import Client
+
+PERSON = {"password": "long enough", "diet": "veg", "allergens": ["Groundnuts"], "city": "bangalore", "budget": 500}
+
+
+def sign_up(http, email):
+    return Client(http, http.post("/api/signup", json=PERSON | {"email": email}).json()["token"])
+
+
+def test_signup_login_logout(http):
+    user = sign_up(http, "A@example.com")
+    assert user.get("/profile").json() == {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+    assert http.post("/api/signup", json=PERSON | {"email": "a@example.com"}).json()["code"] == "EMAIL_TAKEN"
+    assert http.post("/api/login", json={"email": "a@example.com", "password": "wrong"}).status_code == 401
+    assert http.post("/api/login", json={"email": "nobody@example.com", "password": "wrong"}).status_code == 401
+    assert http.post("/api/login", json={"email": "a@example.com", "password": PERSON["password"]}).status_code == 200
+    assert user.post("/logout").status_code == 204
+    assert user.get("/profile").status_code == 401
+
+
+def test_secrets_are_hashed(http):
+    user = sign_up(http, "hash@example.com")
+    with SessionLocal() as db:
+        assert db.scalar(select(User.password_hash).where(User.email == "hash@example.com")).startswith("$argon2")
+        assert db.scalar(select(ApiToken).where(ApiToken.token_hash == user.token)) is None
+
+
+def test_missing_bad_and_expired_tokens(http, new_user, travel):
+    assert http.get("/api/cart").status_code == 401
+    assert Client(http, "made-up").get("/cart").status_code == 401
+    user = new_user()
+    assert user.get("/cart").status_code == 200
+    travel(hours=25)
+    assert user.get("/cart").status_code == 401
+
+
+def test_assistant_token_cannot_change_profile_or_approve(http):
+    web = sign_up(http, "web@example.com")
+    assistant = Client(http, web.post("/mcp-token").json()["token"])
+    assert assistant.get("/profile").status_code == 200
+    assert assistant.put("/profile", diet="nonveg", allergens=[], city="Pune", budget=1).json()["code"] == "WEB_LOGIN_REQUIRED"
+    assert assistant.post("/approvals/anything").json()["code"] == "WEB_LOGIN_REQUIRED"
+    assert assistant.post("/mcp-token").status_code == 403
+    assert web.get("/profile").json()["allergens"] == ["peanut"]
+
+
+def test_eval_token_rejects_bad_profiles_and_floods(http, monkeypatch):
+    good = {"diet": "veg", "allergens": [], "city": "Pune", "budget": 500}
+    assert http.post("/api/eval/token", json=good | {"diet": "keto"}).status_code == 422
+    assert http.post("/api/eval/token", json=good | {"city": "Atlantis"}).json()["code"] == "UNKNOWN_CITY"
+    routes.eval_limit.counts = {}
+    monkeypatch.setattr(routes.eval_limit, "limit", 2)
+    assert [http.post("/api/eval/token", json=good).status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_old_eval_users_are_deleted_with_their_orders(new_user):
+    old = new_user()
+    old.add("plain")
+    assert old.place(old.preview()["confirmation_id"]).status_code == 200
+    with SessionLocal.begin() as db:
+        user_id = find_token(db, old.token).user_id
+        db.execute(update(User).where(User.id == user_id).values(created_at=clock.now() - timedelta(days=3)))
+    new_user()
+    with SessionLocal() as db:
+        assert db.get(User, user_id) is None
+
+
+def test_users_cannot_reach_each_others_data(new_user):
+    a, b = new_user(), new_user()
+    a.add("plain")
+    confirmation = a.preview()["confirmation_id"]
+    assert b.get("/cart").json()["items"] == []
+    assert b.place(confirmation).json()["code"] == "INVALID_CONFIRMATION"
+    order = a.place(confirmation).json()["order_id"]
+    assert b.get(f"/orders/{order}").status_code == 404
+    assert b.post(f"/orders/{order}/cancel").status_code == 404
+    assert a.get(f"/orders/{order}").json()["status"] == "PLACED"
