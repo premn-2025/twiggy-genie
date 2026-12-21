@@ -99,12 +99,20 @@ class CartOut(BaseModel):
     over_budget: bool = False
 
 
+class ReceiptCheck(BaseModel):
+    """One line of the safety receipt. state is what the check found: info means there was no limit to check."""
+    state: Literal["pass", "warn", "fail", "info"]
+    label: str
+    result: str
+
+
 class Receipt(BaseModel):
     """Built by code from the checks that ran, never by the model."""
     diet: list[str]
     allergens_checked: list[str]
     allergens_unchecked: list[str] = Field(default=[], description="The user's allergens that our data never declares")
     allergen_note: str
+    checks: list[ReceiptCheck] = Field(default=[], description="Each check that ran on this cart, with its result")
     restaurant_open: bool
     eta_min: int
     eta_limit_min: int | None

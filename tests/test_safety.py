@@ -8,7 +8,10 @@ from api import commerce
 from api.auth import find_token
 from api.db import SessionLocal
 from api.errors import ServiceError
+from api.commerce import receipt_checks
 from api.models import Approval, Cart, Dish, Order, OrderingContext, Restaurant
+from api.safety import Limits
+from api.schemas import CartOut
 from tests.conftest import Client
 
 
@@ -165,6 +168,7 @@ def test_fish_allergy_allows_only_veg_dishes(new_user):
         assert (response.status_code == 200) == allowed, (dish, response.text)
     assert "may contain fish" in user.add("meat").json()["message"]
     receipt = user.preview()["receipt"]
+    assert {"state": "warn", "label": "No fish", "result": "Never declared, so only veg dishes are allowed"} in receipt["checks"]
     assert "only dishes marked veg" in receipt["allergen_note"] and "fish" not in receipt["allergens_checked"]
     assert user.place(user.preview()["confirmation_id"]).status_code == 200
 
@@ -200,7 +204,9 @@ def test_only_a_logged_in_user_can_override_the_fish_rule(http, new_user):
     assert user.add("meat").json()["code"] == "DISH_NOT_ALLOWED"
     assert user.post(path, allergens=["fish"], understood=True).status_code == 204
     assert user.add("meat").status_code == 200
-    assert "NOT CHECKED: fish" in user.preview()["receipt"]["allergen_note"]
+    receipt = user.preview()["receipt"]
+    assert "NOT CHECKED: fish" in receipt["allergen_note"]
+    assert {"state": "warn", "label": "No fish", "result": "Not checked. You accepted this risk"} in receipt["checks"]
 
 
 def test_untracked_allergen_in_chat_blocks_an_existing_preview(new_user):
@@ -378,3 +384,18 @@ def test_simultaneous_cart_changes_are_all_counted(new_user):
         responses = list(pool.map(lambda n: user.add("plain", quantity=n), range(1, 9)))
     assert [r.status_code for r in responses] == [200] * 8
     assert version() == before + 8
+
+
+def test_receipt_states_come_from_the_cart(new_user):
+    """The page shows these lines as they are, so each state must match the cart. A bad dish is tested directly: no cart can hold one."""
+    user = new_user(diet="veg", allergens=["peanut"], budget=100)
+    user.add("plain")  # 100 + 30 delivery
+    states = {c["label"]: c["state"] for c in user.preview()["receipt"]["checks"]}
+    assert states == {"Veg diet": "pass", "No peanut": "pass", "Budget": "warn", "Delivery": "info", "Restaurant": "pass"}
+
+    with SessionLocal() as db:
+        bad, kitchen = db.get(Dish, "nutty"), db.get(Restaurant, "T1")
+        kitchen.accepting_orders = False  # not saved
+        checks = receipt_checks(Limits(["jain"], {"peanut"}, max_total=10**6, max_eta_min=5), [bad], kitchen, CartOut(budget=1, total=1, eta_min=20))
+        db.rollback()
+    assert {c.label: c.state for c in checks} == {"Jain diet": "pass", "No peanut": "fail", "Budget": "pass", "Delivery": "fail", "Restaurant": "fail"}

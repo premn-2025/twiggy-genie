@@ -16,7 +16,7 @@ from api.errors import ServiceError
 from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, Order, OrderingContext, OrderItem,
                         Restaurant, User)
 from api.safety import check_dish, clean
-from api.schemas import (Alternative, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, RestaurantOut,
+from api.schemas import (Alternative, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, ReceiptCheck, RestaurantOut,
                          SearchOut)
 from api.vocab import ALLERGENS, normalise_allergens
 
@@ -452,6 +452,41 @@ def allergen_note(limits: safety.Limits) -> str:
     return " ".join(notes)
 
 
+def receipt_checks(limits: safety.Limits, dishes: list[Dish], restaurant: Restaurant, cart: CartOut) -> list[ReceiptCheck]:
+    """Each line of the safety receipt, worked out from the dishes in the cart. The page only displays these."""
+    checks = []
+
+    def add(state, label, result):
+        checks.append(ReceiptCheck(state=state, label=label, result=result))
+
+    for diet in dict.fromkeys(limits.diets):
+        if diet != "nonveg":
+            fits = all(safety.diet_allows(diet, d) for d in dishes)
+            add("pass" if fits else "fail", f"{diet.capitalize()} diet", "Every dish fits" if fits else "A dish does not fit")
+    if not checks:
+        add("info", "Diet", "No diet limit set")
+
+    for allergen in sorted(limits.allergens & ALLERGENS):
+        clear = all(d.allergens_known and allergen not in d.allergens for d in dishes)
+        add("pass" if clear else "fail", f"No {allergen.replace('_', ' ')}", "None declared" if clear else "Declared, or not known")
+    for allergen in sorted(limits.allergens - ALLERGENS):  # our data never declares these, so none of them can pass
+        accepted = allergen in limits.accepted_untracked
+        add("warn", f"No {allergen}", "Not checked. You accepted this risk" if accepted else "Never declared, so only veg dishes are allowed")
+    if not limits.allergens:
+        add("info", "Allergies", "None given, so none checked")
+
+    over = round(cart.total * 100) - limits.max_total
+    add("warn" if over > 0 else "pass", "Budget",
+        f"₹{over / 100:,.0f} over your ₹{limits.max_total / 100:,.0f} limit" if over > 0 else f"Within ₹{limits.max_total / 100:,.0f}")
+    if limits.max_eta_min is None:
+        add("info", "Delivery", f"About {cart.eta_min} min, no time limit set")
+    else:
+        add("pass" if cart.eta_min <= limits.max_eta_min else "fail", "Delivery", f"About {cart.eta_min} min, your limit is {limits.max_eta_min}")
+    is_open = safety.is_open(restaurant, clock.now())
+    add("pass" if is_open else "fail", "Restaurant", "Taking orders" if is_open else "Not taking orders")
+    return checks
+
+
 def preview_order(db, user_id: int, max_total: float | None = None) -> PreviewOut:
     user, address, cart, context = load(db, user_id)
     limits = get_limits(user, context)
@@ -465,9 +500,10 @@ def preview_order(db, user_id: int, max_total: float | None = None) -> PreviewOu
         reasons.append("over_budget")
     if total > safety.HIGH_VALUE:
         reasons.append("high_value")
-    receipt = Receipt(diet=limits.diets, allergens_checked=sorted(limits.allergens & ALLERGENS), allergen_note=allergen_note(limits),
+    restaurant = db.get(Restaurant, cart.restaurant_id)
+    receipt = Receipt(diet=limits.diets, checks=receipt_checks(limits, [dish for _, dish in cart_rows(db, cart)], restaurant, current), allergens_checked=sorted(limits.allergens & ALLERGENS), allergen_note=allergen_note(limits),
                       allergens_unchecked=sorted(limits.allergens - ALLERGENS),
-                      restaurant_open=True, eta_min=current.eta_min, eta_limit_min=limits.max_eta_min,
+                      restaurant_open=safety.is_open(restaurant, clock.now()), eta_min=current.eta_min, eta_limit_min=limits.max_eta_min,
                       total=current.total, budget=limits.max_total / 100)
     # Only the newest preview can be ordered.
     db.execute(update(Confirmation).where(Confirmation.user_id == user_id, Confirmation.state == "pending")

@@ -42,6 +42,7 @@ PROMPT = """You are Genie, the ordering assistant of Twiggy, a food delivery app
 - If the search says no dish matches every word, tell the user and ask before choosing a near match.
 - If the user then tells you to pick the closest match, search again with an empty query and the same price and time limits, and add the best result. Say how it differs from what they asked for.
 - If a tool says UNTRACKED_ALLERGEN, stop. Say we have no data on that allergen, and that only the button in the cart panel lets them accept the risk.
+- For a dish from another restaurant, just add it. The app asks the user before it replaces their cart.
 - To change a dish, use replace_dish_id with a dish from the same restaurant (get_menu). "Less spicy" means a lower spice number than the current dish.
 - quantity is the total wanted. "For two" means quantity 2.
 - diet is only for what the user says they eat. For a veg dish just this once, use veg=true and leave diet empty.
@@ -91,12 +92,16 @@ def rupees(amount: float) -> str:
     return f"₹{amount:,.0f}" if amount == int(amount) else f"₹{amount:,.2f}"
 
 
+def dish_name(db, dish_id: str) -> str:
+    row = db.get(Dish, dish_id)
+    return clean(row.name) if row else "That dish"
+
+
 def button_text(db, dish: dict | None) -> str:
     """What a button press looks like in the chat."""
     if dish is None:
         return "Review my order"
-    row = db.get(Dish, dish["dish_id"])
-    text = f"Add {clean(row.name)}" if row else "Add this dish"
+    text = f"Add {dish_name(db, dish['dish_id'])}"
     if dish["max_total"] is not None:
         text += f", up to {rupees(dish['max_total'])}"
     if dish["max_eta_min"] is not None:
@@ -161,6 +166,7 @@ class Turn:
         self.reply = {"role": "assistant", "text": "", "tools": []}
         self.pending = None
         self.cart_changed = False
+        self.replacement = None  # what the model wants to add from another restaurant
         self.usage = []
 
     async def say(self, text: str):
@@ -246,6 +252,13 @@ class Turn:
         else:
             await self.preview()
 
+    async def ask_to_replace(self):
+        """The dish is from another restaurant. Say what would be lost, and wait for a yes."""
+        cart = await core(commerce.view_cart, self.user_id)
+        name = await core(dish_name, self.replacement.get("dish_id", ""))
+        self.pending = {"kind": "replace", "args": self.replacement}
+        await self.say(f"{name} is from another restaurant. Adding it removes {items_text(cart.model_dump())} from {cart.restaurant}. Shall I replace your cart?")
+
     async def set_quantity(self, number: int):
         """"Make it two": code can do this without a model."""
         items = (await core(commerce.view_cart, self.user_id)).items
@@ -289,7 +302,13 @@ class Turn:
                     calls_left -= 1
                     try:
                         args = json.loads(call["function"]["arguments"] or "{}")
-                        text = compact(name, await self.tool(name, args)) if isinstance(args, dict) else "Arguments must be an object."
+                        if isinstance(args, dict) and name == "add_to_cart":
+                            args.pop("replace_cart", None)  # only the user can throw a cart away
+                        result = await self.tool(name, args) if isinstance(args, dict) else "Arguments must be an object."
+                        if isinstance(result, str) and result.startswith("DIFFERENT_RESTAURANT"):
+                            self.replacement = args
+                            return
+                        text = compact(name, result)
                     except json.JSONDecodeError:
                         text = "The arguments were not valid JSON."
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": text})
@@ -339,6 +358,10 @@ async def decide_turn(turn: Turn, mcp, history, pending, message, confirm_id):
     if waiting and decide.is_yes(message):
         await turn.confirmed(pending)
         return
+    if pending and pending["kind"] == "replace" and decide.is_yes(message):
+        result = await turn.tool("add_to_cart", pending["args"] | {"replace_cart": True})
+        await (turn.say(result.partition(": ")[2]) if isinstance(result, str) else turn.preview())
+        return
     # Any other message drops the pending order: turn.pending starts empty.
 
     limits = decide.read_limits(message)
@@ -359,7 +382,9 @@ async def decide_turn(turn: Turn, mcp, history, pending, message, confirm_id):
     looking = decide.only_looking(message)
     tools = [t for t in for_model((await mcp.list_tools()).tools) if not (looking and t["function"]["name"] == "add_to_cart")]
     await turn.ask_model(history, tools, asked_before and not looking)
-    if turn.cart_changed:
+    if turn.replacement:
+        await turn.ask_to_replace()
+    elif turn.cart_changed:
         if (await core(commerce.view_cart, turn.user_id)).items:
             await turn.preview()
     elif decide.claims_cart_change(turn.reply["text"]):

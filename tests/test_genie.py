@@ -293,6 +293,17 @@ def test_add_button_cannot_pass_the_safety_rules(chat):
     assert "contains peanut" in refused["text"] and "card" not in refused and user.get("/cart")["items"] == []
 
 
+def test_replacing_a_cart_from_another_restaurant_needs_a_yes(chat):
+    user = chat()
+    other = next(d["dish_id"] for r in user.get("/restaurants?query=paneer")["restaurants"] for d in r["dishes"])
+    user.send("rice", [call("add_to_cart", dish_id="plain"), text("Added.")])
+    asked = user.send("paneer", [call("add_to_cart", dish_id=other, replace_cart=True)])  # even if the model says replace
+    assert "removes 1 × Zed Plain Rice from Test Kitchen" in asked["text"] and "card" not in asked
+    assert [i["dish_id"] for i in user.get("/cart")["items"]] == ["plain"]
+    assert "card" in user.send("yes")
+    assert [i["dish_id"] for i in user.get("/cart")["items"]] == [other]
+
+
 def test_review_button_previews_the_cart_again(chat):
     user = chat()
     old = user.send("rice", ADD_RICE)["card"]["confirmation_id"]
