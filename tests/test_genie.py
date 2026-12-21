@@ -48,7 +48,7 @@ def test_vague(text, expected):
     ("a dessert under ₹1,150", Limits(None, [], 1150)),
     ("Kuch teekha mangao, 300 ke andar, moongphali nahi", Limits(None, ["peanut"], 300)),
     ("allergic to peanuts, dairy and eggs", Limits(None, ["dairy", "egg", "peanut"])),
-    ("I have a kiwi allergy", Limits(None, ["kiwi"])),
+    ("I have a kiwi allergy", Limits(None, ["kiwi"])), ("मुझे कीवी से एलर्जी है", Limits(None, ["कीवी"])), ("नो पीनट्स, अंडर 300", Limits(None, ["peanut"], 300)),
     ("under 30 minutes", Limits(None, [], None, 30)),
     ("I'm not allergic to peanuts", Limits()), ("no thanks", Limits()), ("no onions please", Limits()),
     ("dairy mat dena, dhai sau ke andar", Limits(None, ["dairy"], 250)), ("bina doodh ke kuch do", Limits(None, ["dairy"])),
@@ -177,6 +177,14 @@ def test_confirm_button(chat):
     assert user.send(confirm=new)["order"]["total"] == 230
 
 
+def test_a_spoken_yes_never_places_an_order(chat):
+    user = chat()
+    card = user.send("some rice", ADD_RICE, voice=True)["card"]
+    reply = user.send("yes", voice=True)
+    assert "Tap the button" in reply["text"] and user.get("/orders") == []
+    assert user.send(confirm=card["confirmation_id"])["order"]["status"] == "PLACED"  # the card is still good
+
+
 def test_make_it_two_acts_on_one_dish_and_asks_otherwise(chat):
     user = chat()
     assert "of what?" in user.send("make it two")["text"]
@@ -263,6 +271,18 @@ def test_model_failure_is_a_polite_message(chat, monkeypatch):
         raise llm.ModelUnavailable
     monkeypatch.setattr(llm, "complete", broken)
     assert "try again" in user.send("biryani")["text"]
+
+
+def test_model_failing_after_a_cart_change_still_shows_the_preview(chat, monkeypatch):
+    user, replies = chat(), ADD_RICE[:1]  # it calls the tool, and then its quota runs out
+
+    async def then_fail(messages, tools, on_text):
+        if not replies:
+            raise llm.ModelUnavailable
+        return replies.pop(), {"model": "fake", "input": 0, "output": 0}
+    monkeypatch.setattr(llm, "complete", then_fail)
+    reply = user.send("some rice")
+    assert reply["card"] and "busy" not in reply["text"]
 
 
 def test_models_are_tried_in_order(monkeypatch):

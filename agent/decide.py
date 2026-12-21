@@ -23,7 +23,10 @@ HINDI = {"मूंगफली": "moongphali", "मूँगफली": "moongp
          "मछली": "machli", "सोया": "soya", "तिल": "til", "सरसों": "sarson", "एलर्जी": "allergy", "नहीं": "nahi", "मत": "mat", "बिना": "bina", "हाँ": "haan", "हां": "haan",
          "जी": "ji", "ठीक": "theek", "है": "hai", "हूँ": "hoon", "हूं": "hoon", "मैं": "main", "मुझे": "mujhe", "शाकाहारी": "shakahari", "वेज": "veg", "जैन": "jain",
          "के": "ke", "से": "se", "कम": "kam", "तक": "tak", "अंदर": "andar", "में": "mein", "और": "aur", "या": "ya", "रुपये": "rupaye", "रुपए": "rupaye", "मिनट": "minute",
-         "कर": "kar", "दो": "do", "ऑर्डर": "order", "कुछ": "kuch", "दिखाओ": "dikhao"}
+         "कर": "kar", "दो": "do", "ऑर्डर": "order", "कुछ": "kuch", "दिखाओ": "dikhao",
+         # Speech recognition also writes English words in Hindi script.
+         "पीनट": "peanut", "पीनट्स": "peanuts", "नट": "nut", "नट्स": "nuts", "मिल्क": "milk", "डेयरी": "dairy", "चीज़": "cheese", "एग": "egg", "ग्लूटेन": "gluten",
+         "सोय": "soy", "फिश": "fish", "नो": "no", "यस": "yes", "ओके": "ok", "प्लीज": "please", "अंडर": "under", "नॉनवेज": "nonveg"}
 YES = {"yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed", "haan", "han", "haa", "ha", "haanji", "theek", "thik", "bilkul", "chalega",
        "mangwa", "mangao", "place", "order", "ahead"}
 YES_FILLER = {"please", "it", "the", "go", "do", "my", "this", "that", "thanks", "thank", "you", "ji", "now", "hai", "kar", "karo", "kardo", "de", "dijiye"}
@@ -45,7 +48,7 @@ def is_hinglish(text: str) -> bool:
 
 
 def words(text: str) -> list[str]:
-    return re.findall(r"[^\W_]+", in_roman(text).lower().replace("'", "").replace("’", ""))
+    return re.findall(r"(?:[^\W_]|[\u0900-\u097f])+", in_roman(text).lower().replace("'", "").replace("’", ""))
 
 
 def is_yes(text: str) -> bool:
@@ -198,7 +201,7 @@ def read_limits(text: str) -> Limits:
     for phrase, after in re.findall(r"([^.!?;]+?)[ -](allergy|free|intolerant|intolerance|nahi|nahin|mat|ke bina)\b", text):
         allergens += allergens_before(phrase, allergy=after == "allergy")
     if not allergens:  # an allergy to something we have no data on, such as kiwi, must still be noticed
-        for phrase in re.findall(r"(?<!not )\ballergic to (\w+)|(\w+)(?: se)? allergy\b", text):
+        for phrase in re.findall(r"(?<!not )\ballergic to (\w+)|([\w\u0900-\u097f]+)(?: se)? allergy\b", text):
             word = phrase[0] or phrase[1]
             if word not in FILLER:
                 allergens.append(word)

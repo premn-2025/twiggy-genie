@@ -23,6 +23,12 @@
 .composer:focus-within { border-color: var(--orange-dark); outline: 2px solid var(--orange-dark); outline-offset: -2px; }
 .composer textarea { flex: 1; resize: none; field-sizing: content; min-height: 46px; max-height: 150px; padding: 11px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
 .composer textarea::placeholder { color: var(--soft); opacity: 1; }
+.composer { position: relative; }
+.voice { display: flex; align-items: center; }
+.voice button { min-width: 38px; min-height: 46px; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: var(--soft); }
+.voice .language { font-size: 13px; font-weight: 650; }
+.voice .mic.on { background: var(--orange-soft, #fdeee6); color: var(--orange-dark); }
+.voiceNote { position: absolute; left: 14px; bottom: calc(100% + 6px); max-width: calc(100% - 28px); padding: 5px 12px; border-radius: 10px; background: var(--espresso); color: #fff; font-size: 13px; }
 .send { width: 46px; padding: 0; border-color: var(--orange); border-radius: 17px; background: var(--orange); }
 .send:hover:not(:disabled) { border-color: #ff8049; background: #ff8049; }
 .send:disabled { opacity: 1; border-color: var(--line); background: var(--line); color: var(--soft); }

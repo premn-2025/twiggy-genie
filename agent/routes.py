@@ -28,6 +28,7 @@ class DishButton(BaseModel):
 class ChatIn(BaseModel):
     message: str = Field(default="", max_length=1000)
     confirm: str | None = Field(default=None, max_length=100, description="The confirmation id, when the Confirm button is pressed")
+    voice: bool = Field(default=False, description="The message was spoken, so it cannot place an order")
     dish: DishButton | None = None
     review: bool = Field(default=False, description="The Review order button")
 
@@ -60,7 +61,7 @@ async def chat(data: ChatIn, authorization: str = Header(), token=Depends(web_to
     async def work():
         """Runs apart from the response, so closing the page does not cut a turn in half."""
         try:
-            usage = await genie.run_turn(user_id, authorization.partition(" ")[2], data.message.strip(), data.confirm, events.put, button)
+            usage = await genie.run_turn(user_id, authorization.partition(" ")[2], data.message.strip(), data.confirm, events.put, button, data.voice)
             await events.put({"type": "done", "usage": usage})
         except Exception as error:
             print("chat turn failed:", repr(error), flush=True)

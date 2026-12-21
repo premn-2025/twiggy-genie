@@ -152,3 +152,5 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | The server sends each receipt line. Before, the page wrote them, and told users who had accepted the fish risk that only veg dishes were allowed |
 | 21 Dec 2026 | Code reads limits in Hinglish, not only the model. A probe showed the old rules missed "dairy mat dena" and "kiwi se allergy", and read "koi allergy nahi hai" (no allergies) as an allergy |
 | 21 Dec 2026 | "Haan, do kar do" means "yes, make it two", so it previews again and never places the order |
+| 21 Dec 2026 | A message that came from the microphone cannot confirm an order. `voice: true` goes with it, and `decide_turn` in `agent/genie.py` answers a spoken yes with "tap the button" and keeps the preview |
+| 21 Dec 2026 | If the model's quota runs out after it changed the cart, the preview is still shown. In a browser test the cart had changed but the user only saw "busy" |
