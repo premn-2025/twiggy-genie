@@ -25,7 +25,8 @@ CONFIRMATION_MINUTES = 10
 MAX_QUANTITY = 20
 # Simulator: seconds after placing the order when each status starts (a fast demo clock).
 LIFECYCLE = [("PLACED", 0), ("ACCEPTED", 30), ("PREPARING", 60), ("OUT_FOR_DELIVERY", 180), ("DELIVERED", 300)]
-FILLER = {"a", "an", "and", "the", "some", "something", "food", "dish", "dishes", "me", "for", "with", "order", "want", "restaurant"}
+FILLER = {"a", "an", "and", "the", "some", "something", "food", "dish", "dishes", "me", "for", "with", "order", "want", "restaurant",
+          "i", "get", "please", "light", "breakfast", "lunch", "dinner", "meal", "snack"}
 
 
 # --- helpers ---
@@ -186,9 +187,28 @@ def set_preferences(db, user_id: int, max_total: float | None, max_eta_min: int 
 
 # --- search and menu ---
 
+def split_words(text: str) -> list[str]:
+    """Lower-case words with a plural "s" removed, so "biryanis" finds "Biryani"."""
+    return [w[:-1] if w.endswith("s") and len(w) > 3 else w for w in re.findall(r"\w+", text.lower())]
+
+
+def match_score(words: list[str], dish: Dish, restaurant: Restaurant) -> int:
+    """How well a dish fits the search words. 2 points for each word in the dish name or cuisine.
+
+    Restaurant names say little about the food ("Biryani Express 31" sells desserts), so they count only when
+    the whole search is a restaurant's name, and then for less than a full dish match.
+    """
+    dish_words = split_words(f"{dish.name} {dish.cuisine}")
+    score = 2 * sum(w in dish_words for w in words)
+    if len(words) > 1 and set(words) <= set(split_words(restaurant.name)):
+        score = max(score, 2 * len(words) - 1)
+    return score
+
+
 def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = None, veg: bool = False,
                        max_price: float | None = None, min_rating: float | None = None, max_eta_min: int | None = None,
-                       exclude_allergens: list[str] | None = None, min_spice: int = 0, max_spice: int = 3,
+                       exclude_allergens: list[str] | None = None, min_spice: int = 0,
+                       max_spice: int = safety.MAX_SPICE,
                        diet: str | None = None) -> SearchOut:
     """veg=True filters this search only. diet is what the user eats: it is saved, and can only get stricter."""
     user, address, cart, context = load(db, user_id)
@@ -206,18 +226,26 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
     limits = get_limits(user, context)
     db.commit()
 
-    words = [w for w in re.findall(r"\w+", query.lower()) if w not in FILLER]
+    words = [w for w in split_words(query) if w not in FILLER]
+    # Some words are filters, not names. Like veg=True, they apply to this search only.
     if "spicy" in words:
-        min_spice = max(min_spice, 2)
-    words = [w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words if w != "spicy"]
+        min_spice = max(min_spice, safety.SPICY)
+    veg = veg or "veg" in words or "vegetarian" in words
+    jain = "jain" in words
+    words = [w for w in words if w not in ("spicy", "veg", "vegetarian", "jain")]
 
     matches = {}  # restaurant id -> (restaurant, [(words matched, DishOut)])
     rows = db.execute(select(Dish, Restaurant).join(Restaurant, Restaurant.id == Dish.restaurant_id)
                       .where(Restaurant.city == address.city))
+    hidden = 0  # dishes that fit the words but not the user's diet or allergies
     for dish, restaurant in rows:
-        if check_dish(dish, limits):
+        score = match_score(words, dish, restaurant)
+        if words and score == 0:
             continue
-        if veg and dish.food_type != "veg":
+        if check_dish(dish, limits):
+            hidden += 1
+            continue
+        if veg and dish.food_type != "veg" or jain and not dish.jain_ok:
             continue
         if not min_spice <= dish.spice <= max_spice:
             continue
@@ -230,10 +258,6 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         out = dish_out(dish, restaurant, address)
         if eta_limit is not None and out.eta_min > eta_limit:
             continue
-        text = f"{dish.name} {dish.cuisine} {restaurant.name}".lower()
-        score = sum(word in text for word in words)
-        if words and score == 0:
-            continue
         matches.setdefault(restaurant.id, (restaurant, []))[1].append((score, out))
 
     found = []
@@ -245,18 +269,26 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
             dishes=[d for _, d in dishes[:3]])))
     # Open first, then best word match, then rating.
     found.sort(key=lambda pair: (not pair[1].open_now, -pair[0], -pair[1].rating, pair[1].restaurant_id))
-    message = "" if found else "Nothing matches all of these limits. Diet and allergy limits cannot be relaxed."
+    message = ""
+    if words and found and max(score for score, _ in found) < 2 * len(words) - 1:
+        message = "No dish matches every word. These are the closest: ask the user before choosing one."
+    if not found:
+        message = "Nothing matches all of these limits. Diet and allergy limits cannot be relaxed."
+    if hidden and words:
+        message = f"{message} {hidden} matching dishes were hidden because of the user's diet or allergies.".strip()
     untracked = safety.untracked_allergens(limits)
     if untracked:
         message = untracked_warning(untracked)
     return SearchOut(restaurants=[r for _, r in found[:5]], message=message)
 
 
-def get_menu(db, user_id: int, restaurant_id: str, max_price: float | None = None, max_spice: int = 3) -> MenuOut:
+def get_menu(db, user_id: int, restaurant_id: str, max_price: float | None = None, max_spice: int = safety.MAX_SPICE) -> MenuOut:
     user, address, _, context = load(db, user_id)
     limits = get_limits(user, context)
     db.commit()
-    restaurant = find_restaurant(db, restaurant_id, address)
+    restaurant = db.get(Restaurant, restaurant_id)  # any city: looking is harmless, only ordering is checked
+    if restaurant is None:
+        raise ServiceError("NOT_FOUND", "No restaurant with that id.", 404)
     dishes = db.scalars(select(Dish).where(Dish.restaurant_id == restaurant.id).order_by(Dish.id)).all()
     allowed = [d for d in dishes if check_dish(d, limits) is None]
     shown = [d for d in allowed if d.spice <= max_spice and (max_price is None or d.price <= max_price * 100)]

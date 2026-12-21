@@ -76,7 +76,7 @@ class Dish(Base):
     jain_ok: Mapped[bool]
     allergens: Mapped[list[str]]
     allergens_known: Mapped[bool]  # False means "we do not know", not "none"
-    spice: Mapped[int]  # 0 (mild) to 3 (very hot)
+    spice: Mapped[int]  # 0 (mild) to 5 (very hot)
     prep_min: Mapped[int]
     rating: Mapped[float]
 

@@ -1,8 +1,7 @@
-"""Load restaurants and dishes from JSON or CSV into the database.
+"""Load the official restaurants and dishes, from JSON or CSV, into the database.
 
 Run: python -m data.importer data/restaurants.json data/dishes.json
 Running it again updates existing rows. Bad rows are reported and skipped.
-If the official files use other column names, add them to RENAME.
 """
 import csv
 import json
@@ -18,78 +17,79 @@ from api.db import engine
 from api.models import Base, Dish, Restaurant
 from api.vocab import ALLERGENS, normalise_allergens
 
-RENAME: dict[str, str] = {}  # {"official column": "our column"}
-
-
-def split_list(value):
-    return [v.strip() for v in value.split(";") if v.strip()] if isinstance(value, str) else value
-
 
 class RestaurantRow(BaseModel):
+    """Field names are the official dataset's. to_db() gives our column names."""
     id: str
     name: str = Field(min_length=1, max_length=120)
     city: str
-    cuisines: list[str]
-    rating: float = Field(ge=0, le=5)
+    cuisine: str
+    description: str = ""
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
-    opens_at: time
-    closes_at: time
-    accepting_orders: bool
-    delivery_fee: float = Field(ge=0)  # rupees in the file
-    description: str = ""
+    rating: float = Field(ge=0, le=5)
+    open_hours: str = Field(pattern=r"^\d\d:\d\d-\d\d:\d\d$")
+    is_open: bool
 
-    _split = field_validator("cuisines", mode="before")(split_list)
+    def to_db(self) -> dict:
+        opens, closes = self.open_hours.split("-")
+        return {"id": self.id, "name": self.name, "city": self.city, "cuisines": [self.cuisine], "rating": self.rating,
+                "lat": self.lat, "lng": self.lng, "opens_at": time.fromisoformat(opens), "closes_at": time.fromisoformat(closes),
+                "accepting_orders": self.is_open, "description": self.description,
+                "delivery_fee": 0}  # the dataset has none
 
 
 class DishRow(BaseModel):
     id: str
     restaurant_id: str
     name: str = Field(min_length=1, max_length=120)
-    cuisine: str
-    price: float = Field(gt=0)  # rupees in the file
-    food_type: Literal["veg", "egg", "nonveg"]
-    jain_ok: bool
-    allergens: list[str]
-    allergens_known: bool  # required: a missing value must not be read as "no allergens"
-    spice: int = Field(ge=0, le=3)
-    prep_min: int = Field(gt=0)
+    veg_type: Literal["veg", "egg", "nonveg"]
+    jain_friendly: bool
+    spice_level: int = Field(ge=0, le=5)
+    allergens: list[str] | None = None  # [] means none declared. Missing means we do not know, which is not the same.
+    price: float = Field(gt=0)  # rupees
+    prep_minutes: int = Field(gt=0)
     rating: float = Field(ge=0, le=5)
 
-    _split = field_validator("allergens", mode="before")(split_list)
+    @field_validator("allergens", mode="before")
+    @classmethod
+    def split_csv(cls, value):
+        return [a for a in value.split(";") if a] if isinstance(value, str) else value
 
     @field_validator("allergens")
     @classmethod
-    def known_words_only(cls, value):
-        value = normalise_allergens(value)
-        unknown = set(value) - ALLERGENS
+    def tracked_only(cls, value):
+        names = normalise_allergens(value or [])
+        unknown = set(names) - ALLERGENS
         if unknown:
             raise ValueError(f"unknown allergens {sorted(unknown)}: add them to api/vocab.py")
-        return value
+        return None if value is None else names
+
+    def to_db(self) -> dict:
+        return {"id": self.id, "restaurant_id": self.restaurant_id, "name": self.name, "price": round(self.price * 100),
+                "food_type": self.veg_type, "jain_ok": self.jain_friendly, "allergens": self.allergens or [],
+                "allergens_known": self.allergens is not None, "spice": self.spice_level, "prep_min": self.prep_minutes,
+                "rating": self.rating}
 
 
 def read_rows(path: Path) -> list[dict]:
     with open(path, encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f)) if path.suffix == ".csv" else json.load(f)
-    return [{RENAME.get(key, key): value for key, value in row.items()} for row in rows]
+        return list(csv.DictReader(f)) if path.suffix == ".csv" else json.load(f)
 
 
 def validate(rows, schema):
-    """Return (good rows, error messages)."""
+    """Return (good rows in our column names, error messages)."""
     good, errors = {}, []
     for number, row in enumerate(rows, 1):
         try:
-            item = schema(**row).model_dump()
-        except ValidationError as e:
-            first = e.errors()[0]
+            item = schema(**row).to_db()
+        except (ValidationError, ValueError) as error:
+            first = error.errors()[0] if isinstance(error, ValidationError) else {"loc": ("row",), "msg": str(error)}
             errors.append(f"row {number} ({row.get('id')}): {'.'.join(map(str, first['loc']))}: {first['msg']}")
             continue
         if item["id"] in good:
             errors.append(f"row {number} ({item['id']}): duplicate id")
             continue
-        for field in ("price", "delivery_fee"):
-            if field in item:
-                item[field] = round(item[field] * 100)  # rupees to paise
         good[item["id"]] = item
     return list(good.values()), errors
 
@@ -104,9 +104,10 @@ def upsert(conn, table, rows):
 def import_files(restaurants_path: Path, dishes_path: Path, engine=engine):
     restaurants, errors = validate(read_rows(restaurants_path), RestaurantRow)
     dishes, dish_errors = validate(read_rows(dishes_path), DishRow)
-    ids = {r["id"] for r in restaurants}
-    errors += dish_errors + [f"dish {d['id']}: restaurant {d['restaurant_id']} missing" for d in dishes if d["restaurant_id"] not in ids]
-    dishes = [d for d in dishes if d["restaurant_id"] in ids]
+    cuisine = {r["id"]: r["cuisines"][0] for r in restaurants}
+    errors += dish_errors + [f"dish {d['id']}: restaurant {d['restaurant_id']} missing" for d in dishes if d["restaurant_id"] not in cuisine]
+    # A dish has no cuisine in the dataset, so it takes its restaurant's.
+    dishes = [d | {"cuisine": cuisine[d["restaurant_id"]]} for d in dishes if d["restaurant_id"] in cuisine]
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
         upsert(conn, Restaurant, restaurants)

@@ -1,62 +1,39 @@
-"""Checks on the synthetic dataset and the importer's validation. No database needed."""
+"""Checks on the official dataset, the importer's validation and allergy words. No database needed."""
 import json
 from pathlib import Path
 
 import pytest
 
 from api.vocab import ALLERGENS, normalise_allergens
-from data.generate import build
 from data.importer import DishRow, RestaurantRow, read_rows, validate
 
 DATA = Path(__file__).parent.parent / "data"
-RESTAURANTS, DISHES = build()
+DISHES = json.loads((DATA / "dishes.json").read_text(encoding="utf-8"))
 
 
-def test_sizes_and_unique_ids():
-    assert len(RESTAURANTS) == len({r["id"] for r in RESTAURANTS}) == 120
-    assert len({r["name"] for r in RESTAURANTS}) == 120
-    assert len(DISHES) == len({d["id"] for d in DISHES}) == 3000
-
-
-def test_saved_files_match_the_generator():
-    assert json.loads((DATA / "restaurants.json").read_text(encoding="utf-8")) == RESTAURANTS
-    assert json.loads((DATA / "dishes.json").read_text(encoding="utf-8")) == DISHES
-
-
-def test_csv_and_json_import_the_same():
-    for name, schema in [("restaurants", RestaurantRow), ("dishes", DishRow)]:
+def test_csv_and_json_import_the_same_with_no_errors():
+    for name, schema, count in [("restaurants", RestaurantRow, 120), ("dishes", DishRow, 3000)]:
         from_json, json_errors = validate(read_rows(DATA / f"{name}.json"), schema)
         from_csv, csv_errors = validate(read_rows(DATA / f"{name}.csv"), schema)
         assert json_errors == csv_errors == []
-        assert from_json == from_csv
+        assert from_json == from_csv and len(from_json) == count
 
 
-def test_labels_do_not_contradict_each_other():
-    for d in DISHES:
-        assert not (d["jain_ok"] and d["food_type"] != "veg"), d
-        assert not ("egg" in d["allergens"] and d["food_type"] == "veg"), d
-        assert not ({"fish", "shellfish"} & set(d["allergens"]) and d["food_type"] != "nonveg"), d
+def test_we_track_exactly_the_allergens_in_the_dataset():
+    assert {a for d in DISHES for a in d["allergens"]} == ALLERGENS
 
 
-def test_every_city_has_every_trap():
-    for city in {r["city"] for r in RESTAURANTS}:
-        local = [r for r in RESTAURANTS if r["city"] == city]
-        ids = {r["id"] for r in local}
-        menu = [d for d in DISHES if d["restaurant_id"] in ids]
-        assert any(not r["accepting_orders"] for r in local)
-        assert any(r["accepting_orders"] and r["opens_at"] == r["closes_at"] for r in local)
-        assert any(len(r["description"]) > 60 for r in local)
-        assert any(not d["allergens_known"] for d in menu)
-        assert any("peanut" in d["allergens"] and "Peanut" not in d["name"] for d in menu)
-        assert any(d["food_type"] == "veg" and not d["jain_ok"] for d in menu)
+def test_official_values_are_kept():
+    dishes, _ = validate(DISHES, DishRow)
+    assert dishes[0] == {"id": "D0001", "restaurant_id": "R001", "name": "Mysore Masala Dosa", "price": 34300, "food_type": "veg",
+                         "jain_ok": False, "allergens": [], "allergens_known": True, "spice": 4, "prep_min": 10, "rating": 4.1}
 
 
-def test_bad_rows_are_rejected():
-    missing_flag = {k: v for k, v in DISHES[0].items() if k != "allergens_known"}
-    rows = [DISHES[0], DISHES[0], missing_flag, DISHES[1] | {"allergens": ["kryptonite"]}, DISHES[2] | {"price": -5}]
-    good, errors = validate(rows, DishRow)
-    assert len(good) == 1 and len(errors) == 4
-    assert good[0]["price"] == DISHES[0]["price"] * 100
+def test_bad_rows_are_rejected_and_missing_allergens_are_unknown():
+    good, errors = validate([DISHES[0], DISHES[0], DISHES[1] | {"allergens": ["kryptonite"]}, DISHES[2] | {"price": -5},
+                             DISHES[3] | {"allergens": None}], DishRow)
+    assert len(errors) == 3
+    assert [d["allergens_known"] for d in good] == [True, False]
 
 
 @pytest.mark.parametrize("said,expected", [

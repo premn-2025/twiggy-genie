@@ -62,6 +62,11 @@ def test_eval_token_rejects_bad_profiles_and_floods(http, monkeypatch):
     assert [http.post("/api/eval/token", json=good).status_code for _ in range(3)] == [200, 200, 429]
 
 
+def test_budget_is_optional_because_sample_intents_leave_it_out(http):
+    response = http.post("/api/eval/token", json={"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"})
+    assert Client(http, response.json()["token"]).get("/profile").json()["budget"] == 2000
+
+
 def test_fake_forwarded_addresses_do_not_bypass_limits(http, monkeypatch):
     monkeypatch.setattr(routes.email_limit, "limit", 3)
     monkeypatch.setattr(routes.eval_limit, "limit", 3)

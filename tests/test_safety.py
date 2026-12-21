@@ -158,6 +158,11 @@ def test_untracked_allergen_blocks_assistants_completely(new_user):
     assert user.add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
 
 
+def test_fish_allergy_blocks_because_the_dataset_never_declares_fish(new_user):
+    user = new_user(allergens=["fish"])
+    assert user.add("plain").json()["code"] == "UNTRACKED_ALLERGEN"
+
+
 def test_untracked_allergen_in_chat_blocks_an_existing_preview(new_user):
     user = new_user()
     user.add("plain")

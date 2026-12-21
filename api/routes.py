@@ -25,7 +25,7 @@ class SearchIn(BaseModel):
     exclude_allergens: Allergens = []
     diet: Diet | None = None
     min_spice: int = 0
-    max_spice: int = 3
+    max_spice: int = 5
 
 
 class CartChange(BaseModel):

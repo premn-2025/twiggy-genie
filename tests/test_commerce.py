@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from api import safety
 from api.clock import IST
 from api.safety import eta_minutes, is_open
 
@@ -11,12 +12,42 @@ from api.safety import eta_minutes, is_open
 @pytest.mark.parametrize("opens,closes,at,expected", [
     (11, 23, 12, True), (11, 23, 23, False), (11, 23, 3, False),
     (18, 2, 19, True), (18, 2, 1, True), (18, 2, 2, False), (18, 2, 12, False), (0, 0, 4, True)])
-def test_opening_hours(opens, closes, at, expected):
+def test_opening_hours_when_enforced(monkeypatch, opens, closes, at, expected):
+    monkeypatch.setattr(safety, "ENFORCE_OPEN_HOURS", True)
     r = SimpleNamespace(accepting_orders=True, opens_at=time(opens), closes_at=time(closes))
     moment = datetime(2026, 12, 22, at, tzinfo=IST)
     assert is_open(r, moment) == expected
     r.accepting_orders = False
     assert not is_open(r, moment)
+
+
+def test_night_orders_work_by_default_but_closed_restaurants_never_do():
+    r = SimpleNamespace(accepting_orders=True, opens_at=time(10), closes_at=time(23))
+    night = datetime(2026, 12, 22, 3, tzinfo=IST)
+    assert is_open(r, night)
+    r.accepting_orders = False
+    assert not is_open(r, night)
+
+
+def test_official_ids_work_and_closed_restaurant_is_refused(new_user):
+    user = new_user(city="Bengaluru")
+    menu = user.get("/restaurants/R001/menu").json()
+    assert menu["dishes"][0]["dish_id"] == "D0001" and len(menu["dishes"]) == 25
+    assert user.add("D0001").json()["total"] == 343
+    assert user.add("D0301", replace_cart=True).json()["code"] == "RESTAURANT_CLOSED"  # R013 has is_open: false
+
+
+def test_words_like_vegetarian_and_jain_filter_one_search(new_user):
+    user = new_user()
+    for query, field, value in [("vegetarian dinner", "food_type", "veg"), ("jain food", "jain_ok", True)]:
+        found = user.get("/restaurants", query=query).json()["restaurants"]
+        assert found and all(d[field] == value for r in found for d in r["dishes"])
+    assert user.add("meat").status_code == 200
+
+
+def test_search_says_when_matches_were_hidden(new_user):
+    result = new_user(allergens=["shellfish"], city="Chennai").get("/restaurants", query="prawn").json()
+    assert result["restaurants"] == [] and "hidden because of" in result["message"]
 
 
 def test_eta_is_prep_plus_travel():
@@ -26,19 +57,31 @@ def test_eta_is_prep_plus_travel():
 
 
 def test_search_filters(new_user):
-    user = new_user()
-    found = user.get("/restaurants", query="biryani", veg=True, max_price=300, max_eta_min=45, min_rating=3.5).json()["restaurants"]
+    user = new_user(city="Mumbai")
+    found = user.get("/restaurants", query="biryanis", veg=True, max_price=400, max_eta_min=45, min_rating=3.5).json()["restaurants"]
     assert 0 < len(found) <= 5
     for r in found:
         assert r["rating"] >= 3.5 and 0 < len(r["dishes"]) <= 3
         for d in r["dishes"]:
-            assert d["food_type"] == "veg" and d["price"] <= 300 and d["eta_min"] <= 45
+            assert d["food_type"] == "veg" and d["price"] <= 400 and d["eta_min"] <= 45
     open_flags = [r["open_now"] for r in found]
     assert open_flags == sorted(open_flags, reverse=True)
     chinese = user.get("/restaurants", cuisine="chinese").json()["restaurants"]
     assert chinese and all("Chinese" in r["cuisines"] for r in chinese)
     spicy = user.get("/restaurants", query="something spicy").json()["restaurants"]
-    assert spicy and all(d["spice"] >= 2 for r in spicy for d in r["dishes"])
+    assert spicy and all(d["spice"] >= 3 for r in spicy for d in r["dishes"])
+
+
+def test_search_ranks_the_dish_above_the_restaurant_name(new_user):
+    def top(city, query):
+        result = new_user(city=city).get("/restaurants", query=query).json()
+        return result["restaurants"][0], result["message"]
+    restaurant, message = top("Mumbai", "chicken biryani")
+    assert "Chicken Biryani" in restaurant["dishes"][0]["name"] and message == ""
+    restaurant, message = top("Delhi", "chicken biryani")  # Delhi has none, though it has a "Biryani Express 93"
+    assert "Chicken" in restaurant["dishes"][0]["name"] and "closest" in message
+    restaurant, _ = top("Bengaluru", "Chaat Hub 1")
+    assert restaurant["restaurant_id"] == "R001"
 
 
 def test_search_with_no_match(new_user):
@@ -61,7 +104,7 @@ def test_cart_quantity_total_and_remove(new_user):
 def test_one_restaurant_per_cart(new_user):
     user = new_user()
     user.add("plain")
-    other = next(r for r in user.get("/restaurants", query="biryani").json()["restaurants"] if r["open_now"])
+    other = next(r for r in user.get("/restaurants", query="paneer").json()["restaurants"] if r["open_now"])
     dish = other["dishes"][0]["dish_id"]
     assert user.add(dish).json()["code"] == "DIFFERENT_RESTAURANT"
     assert user.get("/cart").json()["items"][0]["dish_id"] == "plain"

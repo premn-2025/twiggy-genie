@@ -12,7 +12,8 @@ class Profile(BaseModel):
     diet: Diet
     allergens: Allergens = []
     city: str = Field(min_length=1, max_length=60)
-    budget: float = Field(ge=0, le=100000, description="Usual limit for one order, in rupees")
+    # The sample intents leave budget out. Orders above 2,000 always need approval, so that is the natural default.
+    budget: float = Field(default=2000, ge=0, le=100000, description="Usual limit for one order, in rupees")
 
 
 class Signup(Profile):
@@ -37,7 +38,7 @@ class DishOut(BaseModel):
     jain_ok: bool
     allergens: list[str]
     allergens_known: bool
-    spice: int = Field(description="0 mild to 3 very hot")
+    spice: int = Field(description="0 mild to 5 very hot")
     rating: float
     eta_min: int
 
