@@ -59,6 +59,7 @@ class Alternative(BaseModel):
     kind: Literal["budget", "time"]
     current: float = Field(description="The limit now, in rupees or minutes")
     needed: float
+    extra: float = Field(default=0, description="needed minus current")
     dish: DishOut
     restaurant_id: str
     restaurant: str

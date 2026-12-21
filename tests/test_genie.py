@@ -276,6 +276,13 @@ def test_search_offers_the_smallest_change(new_user):
     message = new_user().get("/restaurants", query="zed", max_price=50, max_eta_min=500).json()["message"]
     assert "At Rs 100 there is Zed Plain Rice from Test Kitchen" in message
 
+    user = new_user(diet="veg", budget=500)  # food takes 10 minutes and the kitchen is close
+    budget = user.get("/restaurants", query="zed", max_price=50, max_eta_min=100).json()["alternatives"][0]
+    assert (budget["kind"], budget["current"], budget["needed"], budget["extra"]) == ("budget", 50, 100, 50)
+    assert budget["dish"]["why"] == ["Fits a veg diet", "Arrives within 100 min"]  # says nothing about the limit it breaks
+    time = new_user(diet="veg", budget=500).get("/restaurants", query="zed", max_eta_min=5).json()["alternatives"][0]
+    assert time["kind"] == "time" and time["extra"] == time["needed"] - 5 and time["dish"]["why"] == ["Fits a veg diet", "Within ₹500"]
+
 
 # --- buttons in the web app ---
 

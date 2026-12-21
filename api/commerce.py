@@ -299,13 +299,14 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         if min_rating is not None and restaurant.rating < min_rating:
             continue
         out = dish_out(dish, restaurant, address)
+        price_limit = limits.max_total / 100 if max_price is None else min(max_price, limits.max_total / 100)
         too_dear = max_price is not None and out.price > max_price
         too_slow = eta_limit is not None and out.eta_min > eta_limit
         if too_dear or too_slow:
-            if too_dear != too_slow and safety.is_open(restaurant, clock.now()):
+            # An alternative breaks one limit only, so a slower dish must still be within the budget.
+            if too_dear != too_slow and (too_dear or out.price <= price_limit) and safety.is_open(restaurant, clock.now()):
                 (dearer if too_dear else slower).append((-score, out.price if too_dear else out.eta_min, out.dish_id, out, restaurant))
             continue
-        price_limit = limits.max_total / 100 if max_price is None else min(max_price, limits.max_total / 100)
         out.why = why_it_fits(out, limits, price_limit, eta_limit, min_spice >= safety.SPICY)
         matches.setdefault(restaurant.id, (restaurant, []))[1].append((score, out))
 
@@ -326,12 +327,14 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         # The smallest change that would find something, so the user can choose.
         if dearer:
             _, price, _, dish, place = min(dearer, key=lambda row: row[:3])
+            dish.why = why_it_fits(dish, limits, max_price, eta_limit, min_spice >= safety.SPICY)
             message += f" At Rs {price:g} there is {dish.name} from {clean(place.name)}."
-            alternatives.append(Alternative(kind="budget", current=max_price, needed=price, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
+            alternatives.append(Alternative(kind="budget", current=max_price, needed=price, extra=price - max_price, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
         if slower:
             _, minutes, _, dish, place = min(slower, key=lambda row: row[:3])
+            dish.why = why_it_fits(dish, limits, max_price or limits.max_total / 100, None, min_spice >= safety.SPICY)
             message += f" In {minutes} minutes there is {dish.name} from {clean(place.name)}."
-            alternatives.append(Alternative(kind="time", current=eta_limit, needed=minutes, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
+            alternatives.append(Alternative(kind="time", current=eta_limit, needed=minutes, extra=minutes - eta_limit, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
     if not found and cuisine and cuisine.lower() not in {c.lower() for c in cuisines}:
         # Small models invent cuisines such as "Indian", and then say the dish does not exist.
         message = f"No restaurant here has the cuisine '{clean(cuisine)}'. Search again without a cuisine, or use one of: {', '.join(sorted(cuisines))}."
