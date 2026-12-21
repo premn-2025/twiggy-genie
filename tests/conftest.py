@@ -75,8 +75,7 @@ class Client:
 def http(database):
     for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit):
         limit.counts = {}
-    with TestClient(app) as client:
-        yield client
+    return TestClient(app)
 
 
 @pytest.fixture

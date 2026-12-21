@@ -1,13 +1,23 @@
-"""The web app. The /mcp server will be added to this same app."""
+"""The web app: REST routes under /api, and the MCP server at /mcp."""
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from api.db import engine
 from api.errors import ServiceError
+from api.mcp_server import mcp, mcp_app
 from api.routes import router
 
-app = FastAPI(title="Twiggy Genie API")
+
+@asynccontextmanager
+async def lifespan(app):
+    async with mcp.session_manager.run():  # a mounted app's own startup does not run, so start it here
+        yield
+
+
+app = FastAPI(title="Twiggy Genie API", lifespan=lifespan)
 app.include_router(router)
 
 
@@ -30,3 +40,7 @@ def ready():
             "restaurants": conn.scalar(text("SELECT count(*) FROM restaurants")),
             "dishes": conn.scalar(text("SELECT count(*) FROM dishes")),
         }
+
+
+# Last, because it catches every other path. mcp_app already has /mcp in it; mounting at "/mcp" would make it /mcp/mcp.
+app.mount("/", mcp_app)
