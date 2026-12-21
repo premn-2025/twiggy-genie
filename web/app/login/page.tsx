@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import AuthShell from "@/components/AuthShell";
+import SwitchLink from "@/components/SwitchLink";
 import { api, nextPage } from "@/lib/api";
 
 export default function LoginPage() {
@@ -22,16 +23,16 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title="Log in">
-      <form onSubmit={submit}>
+    <AuthShell title="Welcome back" note="Log in and tell Genie what you feel like.">
+      <form className="fields" onSubmit={submit}>
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required />
         <label htmlFor="password">Password</label>
         <input id="password" name="password" type="password" autoComplete="current-password" required />
         {error && <p className="problem" role="alert">{error}</p>}
-        <button className="confirm" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+        <button className="primary wide" disabled={busy}>{busy ? "Logging in" : "Log in"}</button>
       </form>
-      <p>New here? <a href="/signup" onClick={(e) => { e.preventDefault(); window.location.assign("/signup" + window.location.search); }}>Create an account</a></p>
+      <p>New here? <SwitchLink to="/signup">Create an account</SwitchLink></p>
     </AuthShell>
   );
 }

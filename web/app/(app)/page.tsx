@@ -1,0 +1,104 @@
+"use client";
+// Discover: ask Genie, pick a craving, or start from dishes that already fit the profile.
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import Composer from "@/components/Composer";
+import { differentDishes, DishRow, Pick, picks } from "@/components/DishCard";
+import { statusName } from "@/components/OrderTracker";
+import { api, Results } from "@/lib/api";
+import { isActive, useApp } from "@/lib/store";
+
+const CRAVINGS = [
+  { name: "South Indian favourites", photo: "masala-dosa", ask: "Show me some South Indian dishes" },
+  { name: "Spicy cravings", photo: "chettinad-chicken", vegPhoto: "chilli-paneer", ask: "Show me something really spicy" },
+  { name: "Comfort food", photo: "dal-makhani", ask: "Show me some North Indian comfort food" },
+  { name: "Easy on the budget", photo: "vada-pav", ask: "Show me something good under ₹200" },
+  { name: "Something sweet", photo: "gulab-jamun", ask: "Show me some desserts" },
+  { name: "Quick bites", photo: "bhel-puri", ask: "Show me some street food that arrives in 30 minutes" },
+];
+const TRY = ["Something spicy under ₹300, no peanuts", "Two masala dosas", "Kuch teekha mangao, 300 ke andar"];
+
+/** The hour in India, wherever the browser is. */
+const hourInIndia = () => Number(new Date().toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false })) % 24;
+
+function forNow(hour: number) {
+  if (hour >= 5 && hour < 11) return { greeting: "Good morning", meal: "breakfast", cuisine: "South Indian" };
+  if (hour >= 11 && hour < 16) return { greeting: hour < 12 ? "Good morning" : "Good afternoon", meal: "lunch", cuisine: "North Indian" };
+  if (hour >= 16 && hour < 19) return { greeting: "Good evening", meal: "an evening snack", cuisine: "Street Food" };
+  if (hour >= 19 && hour < 23) return { greeting: "Good evening", meal: "dinner", cuisine: "Biryani" };
+  return { greeting: "Up late?", meal: "a late bite", cuisine: "Street Food" };
+}
+
+export default function Discover() {
+  const { send, busy, profile, orders, limits } = useApp();
+  const now = forNow(hourInIndia());
+  const [found, setFound] = useState<{ title: string; dishes: Pick[] } | null>(null);
+  const active = orders.find(isActive);
+  const blocked = Boolean(limits?.blocking.length);
+  const key = JSON.stringify([profile, limits]);
+
+  // Real dishes from this city that pass the same safety checks as a search in chat.
+  useEffect(() => {
+    let gone = false;
+    const search = (filters: string) => api<Results>(`/restaurants?min_rating=4&max_price=${profile!.budget}${filters}`);
+    (async () => {
+      const [forMeal, any] = await Promise.all([search(`&cuisine=${encodeURIComponent(now.cuisine)}`), search("")]);
+      const first = picks(forMeal, 15); // may be empty: not every city has every cuisine
+      const dishes = differentDishes([...first, ...picks(any, 15)].filter((d) => d.open)).slice(0, 8);
+      if (!gone) setFound({ title: first.length >= 3 ? `Good for ${now.meal} in ${profile!.city}` : `Well rated in ${profile!.city}`, dishes });
+    })().catch(() => !gone && setFound({ title: "", dishes: [] }));
+    return () => {
+      gone = true;
+    };
+  }, [key, now.cuisine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="discover">
+      {active && (
+        <Link className="activeOrder" href={`/orders/${active.order_id}`}>
+          <i aria-hidden="true" /><span><b>{statusName(active.status)}</b> Order {active.order_id} from {active.restaurant}</span><ArrowRight aria-hidden="true" />
+        </Link>
+      )}
+      <section className="hero">
+        <div className="words">
+          <p>{now.greeting}</p>
+          <h1>What are you craving today?</h1>
+          <p>Tell Genie what you feel like eating. We&apos;ll find something that fits your taste, budget and dietary needs.</p>
+        </div>
+        <div className="picture"><Image src="/food/hero.webp" alt="" fill priority sizes="(max-width: 760px) 100vw, 55vw" /></div>
+        <Composer placeholder="Something spicy under ₹300, no peanuts..." />
+      </section>
+      <div className="try">
+        {TRY.map((text) => <button key={text} disabled={busy} onClick={() => send({ message: text }, text)}>{text}</button>)}
+      </div>
+
+      <section>
+        <h2>Start with a craving</h2>
+        <div className="cravings">
+          {CRAVINGS.map(({ name, photo, vegPhoto, ask }) => (
+            <button key={name} disabled={busy} onClick={() => send({ message: ask }, ask)}>
+              <Image src={`/food/${vegPhoto && profile!.diet !== "nonveg" ? vegPhoto : photo}.webp`} alt="" fill sizes="(max-width: 760px) 45vw, 260px" />
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {!blocked && found?.dishes.length === 0 && found.title && (
+        <section>
+          <h2>Nothing to suggest within ₹{profile!.budget}</h2>
+          <p className="sub">No open, well-rated dish in {profile!.city} fits your saved diet, allergies and budget right now. Ask Genie for the closest match.</p>
+        </section>
+      )}
+      {!blocked && (found === null || found.dishes.length > 0) && (
+        <section>
+          <h2>{found?.title ?? `Finding dishes in ${profile!.city}`}</h2>
+          <p className="sub">Each one fits your saved diet, allergies and budget.</p>
+          {found ? <DishRow dishes={found.dishes} /> : <div className="dishes" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="dish skeleton" />)}</div>}
+        </section>
+      )}
+    </div>
+  );
+}

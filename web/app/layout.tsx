@@ -1,19 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, Mukta } from "next/font/google";
-import "./globals.css";
+import { Inter, Manrope, Noto_Sans_Devanagari } from "next/font/google";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/chat.css";
+import "./styles/pages.css";
 
-const heading = Baloo_2({ subsets: ["latin"], weight: ["600", "700"], variable: "--heading" });
-const body = Mukta({ subsets: ["latin", "devanagari"], weight: ["400", "500", "700"], variable: "--body" });
+const heading = Manrope({ subsets: ["latin"], variable: "--heading" });
+const body = Inter({ subsets: ["latin"], variable: "--body" });
+const hindi = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--hindi", preload: false });
 
 export const metadata: Metadata = {
   title: "Twiggy Genie",
-  description: "Tell Genie what you feel like eating. It finds a dish that fits your diet, allergies and budget, and asks before ordering.",
+  description: "Your cravings. Your rules. Tell Genie what you feel like, and it finds food that fits your diet, allergies and budget.",
 };
-export const viewport: Viewport = { themeColor: "#f6b70c" };
+export const viewport: Viewport = { themeColor: "#FAF8F4", viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${heading.variable} ${body.variable}`}>
+    <html lang="en" className={`${heading.variable} ${body.variable} ${hindi.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -2,6 +2,7 @@
 
 export type CartLine = { dish_id: string; name: string; price: number; quantity: number };
 export type Cart = {
+  restaurant_id: string | null;
   restaurant: string | null;
   items: CartLine[];
   subtotal: number;
@@ -11,22 +12,59 @@ export type Cart = {
   budget: number;
   over_budget: boolean;
 };
+export type Receipt = {
+  diet: string[];
+  allergens_checked: string[];
+  allergens_unchecked?: string[]; // missing on previews saved before this field existed
+  allergen_note: string;
+  restaurant_open: boolean;
+  eta_min: number;
+  eta_limit_min: number | null;
+  total: number;
+  budget: number;
+};
 export type Card = {
   confirmation_id: string;
   expires_at: string;
   cart: Cart;
-  receipt: { diet: string[]; allergen_note: string; eta_min: number; eta_limit_min: number | null; total: number; budget: number };
+  receipt: Receipt;
   approval_reasons: string[];
 };
-export type Order = { order_id: number; status: string; restaurant: string; items: CartLine[]; total: number; eta_min: number; placed_at: string };
+export type Order = { order_id: number; status: string; restaurant: string; items: CartLine[]; total: number; eta_min: number; placed_at: string; timeline: { status: string; at: string }[] };
 export type Limits = { diet: string | null; allergens: string[]; max_total: number | null; max_eta_min: number | null; blocking: string[] };
+export type Profile = { diet: string; allergens: string[]; city: string; budget: number };
+export type Dish = {
+  dish_id: string;
+  name: string;
+  price: number;
+  food_type: string;
+  jain_ok: boolean;
+  allergens: string[];
+  allergens_known: boolean;
+  spice: number;
+  rating: number;
+  eta_min: number;
+  why: string[];
+};
+export type Alternative = { kind: "budget" | "time"; current: number; needed: number; dish: Dish; restaurant_id: string; restaurant: string };
+export type Results = {
+  restaurants: { restaurant_id: string; name: string; open_now: boolean; rating: number; dishes: Dish[] }[];
+  message: string;
+  alternatives: Alternative[];
+  hidden_count: number;
+  hidden_example: string;
+};
+/** What the Add button sends. The two limits are only set when the user accepts a change to them. */
+export type DishButton = { dish_id: string; replace_cart?: boolean; max_total?: number; max_eta_min?: number };
+export type ChatRequest = { message?: string; confirm?: string; dish?: DishButton; review?: boolean };
 export type Step = { name: string; args: Record<string, unknown>; ok: boolean | null; summary: string };
-export type Message = { role: "user" | "assistant"; text: string; tools?: Step[]; card?: Card; order?: Order };
+export type Message = { role: "user" | "assistant"; text: string; tools?: Step[]; results?: Results; card?: Card; order?: Order };
 export type Waiting = { id: string; second_yes: boolean } | null;
 
 export type ChatEvent =
-  | { type: "text"; text: string }
+  | { type: "text"; text: string; replace?: boolean }
   | ({ type: "tool"; number: number } & Step)
+  | { type: "results"; results: Results }
   | { type: "cart"; cart: Cart }
   | { type: "card"; card: Card }
   | { type: "order"; order: Order }
@@ -54,7 +92,7 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 }
 
 /** Sends a chat message and calls onEvent for each event as it arrives. */
-export async function streamChat(body: { message?: string; confirm?: string }, onEvent: (event: ChatEvent) => void) {
+export async function streamChat(body: ChatRequest, onEvent: (event: ChatEvent) => void) {
   const response = await check(await fetch("/api/chat", { method: "POST", body: JSON.stringify(body) }));
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let waiting = "";
@@ -79,6 +117,9 @@ export const rupees = (amount: number) => "₹" + amount.toLocaleString("en-IN")
 /** Always Indian time, wherever the browser is. */
 export const istTime = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) + " IST";
+
+/** A list of allergens in words: "tree_nut" becomes "tree nut". */
+export const words = (list: string[]) => list.map((a) => a.replaceAll("_", " ")).join(", ");
 
 /** Only paths on this site, so a link cannot send someone elsewhere after login. */
 export function nextPage() {

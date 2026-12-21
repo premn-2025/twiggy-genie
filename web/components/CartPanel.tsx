@@ -1,64 +1,103 @@
-// The live cart, and the limits Genie remembers from the chat. On a phone it folds into one line.
-import { useEffect, useState } from "react";
-import { Cart, Limits, rupees } from "@/lib/api";
+"use client";
+// The live cart with the limits that apply to it. Every button changes the real cart on the server.
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { Clock, Leaf, Minus, Plus, ShieldAlert, ShoppingBag, Trash2, TriangleAlert, Wallet, X } from "lucide-react";
+import { rupees, words } from "@/lib/api";
+import { useApp } from "@/lib/store";
+import FoodImage from "./FoodImage";
 
-type Props = { cart: Cart | null; limits: Limits | null; busy: boolean; onReset: () => void; onAccept: (allergens: string[]) => void };
+export default function CartPanel({ onClose }: { onClose: () => void }) {
+  const { cart, limits, rules, profile, busy, cartBusy, waiting, send, setQuantity, clearLimits, acceptRisk } = useApp();
+  if (!cart || !limits || !profile) return null;
+  const locked = busy || cartBusy;
+  const { diet, allergens, budget } = rules;
+  const fromChat = Boolean(limits.diet || limits.allergens.length || limits.max_total !== null || limits.max_eta_min !== null);
+  const used = budget ? Math.min(100, (cart.total / budget) * 100) : 100;
 
-function limitNames(limits: Limits) {
-  return [
-    limits.diet && `${limits.diet} only`,
-    ...limits.allergens.map((a) => `no ${a.replace("_", " ")}`),
-    limits.max_total !== null && `up to ${rupees(limits.max_total)}`,
-    limits.max_eta_min !== null && `within ${limits.max_eta_min} min`,
-  ].filter((name): name is string => Boolean(name));
-}
-
-export default function CartPanel({ cart, limits, busy, onReset, onAccept }: Props) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => setOpen(window.innerWidth > 860), []); // on a phone, leave the room to the chat
-  const names = limits ? limitNames(limits) : [];
-  const count = cart?.items.reduce((sum, i) => sum + i.quantity, 0) ?? 0;
   return (
-    <aside className="cart">
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>
-          <h2>Your cart</h2>
-          <span>{count ? `${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total)}` : "Empty"}</span>
-        </summary>
-        <div className="bill">
-          {cart && count > 0 ? (
-            <>
-              <h3>{cart.restaurant}</h3>
-              <ul className="lines">
-                {cart.items.map((i) => (
-                  <li key={i.dish_id}><span>{i.quantity} × {i.name}</span><span>{rupees(i.price * i.quantity)}</span></li>
-                ))}
-                {cart.delivery_fee > 0 && <li><span>Delivery</span><span>{rupees(cart.delivery_fee)}</span></li>}
-                <li className="total"><span>Total</span><span>{rupees(cart.total)}</span></li>
-              </ul>
-              <p>About {cart.eta_min} minutes to you.</p>
-              {cart.over_budget && <p className="over">This is over your {rupees(cart.budget)} limit.</p>}
-            </>
-          ) : (
-            <p>Dishes appear here as Genie adds them.</p>
-          )}
-        </div>
+    <div className="cart">
+      <header>
+        <h2>Your cart</h2>
+        <button className="icon" onClick={onClose} aria-label="Close cart"><X aria-hidden="true" /></button>
+      </header>
 
-        {names.length > 0 && (
-          <section className="limits">
-            <h3>From this chat</h3>
-            <ul>{names.map((name) => <li key={name}>{name}</li>)}</ul>
-            <button onClick={onReset} disabled={busy}>Clear these limits</button>
-          </section>
-        )}
-      </details>
-      {!!limits?.blocking.length && (
-        <section className="warning">
-          <h3>We can&apos;t check for {limits.blocking.join(", ")}</h3>
-          <p>Restaurants don&apos;t tell us about this allergen, so any dish could contain it. Ordering is paused.</p>
-          <button onClick={() => onAccept(limits.blocking)} disabled={busy}>I understand the risk, let me order</button>
+      {limits.blocking.length > 0 && (
+        <section className="risk">
+          <h3><ShieldAlert aria-hidden="true" />We can&apos;t check for {words(limits.blocking)}</h3>
+          <p>Restaurants don&apos;t declare it, so any dish could contain it. Ordering is paused.</p>
+          <button className="small" disabled={locked} onClick={() => acceptRisk(limits.blocking)}>I understand the risk, let me order</button>
         </section>
       )}
-    </aside>
+
+      {cart.items.length === 0 ? (
+        <section className="empty">
+          <span><ShoppingBag aria-hidden="true" /></span>
+          <h3>Nothing here yet</h3>
+          <p>Tell Genie what you feel like, or add a dish you see.</p>
+        </section>
+      ) : (
+        <section className="items" aria-busy={cartBusy}>
+          <h3>{cart.restaurant}</h3>
+          <ul>
+            {cart.items.map((i) => (
+              <li key={i.dish_id}>
+                <span className="thumb"><FoodImage name={i.name} sizes="56px" /></span>
+                <div>
+                  <b>{i.name}</b>
+                  <span className="quantity">
+                    <button disabled={locked} onClick={() => setQuantity(i.dish_id, i.quantity - 1)} aria-label={i.quantity === 1 ? `Remove ${i.name}` : `One less ${i.name}`}>
+                      {i.quantity === 1 ? <Trash2 aria-hidden="true" /> : <Minus aria-hidden="true" />}
+                    </button>
+                    <span aria-live="polite">{i.quantity}</span>
+                    <button disabled={locked || i.quantity >= 20} onClick={() => setQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}><Plus aria-hidden="true" /></button>
+                  </span>
+                </div>
+                <span>{rupees(i.price * i.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl>
+            <dt>Subtotal</dt><dd>{rupees(cart.subtotal)}</dd>
+            <dt>Delivery fee</dt><dd>{cart.delivery_fee ? rupees(cart.delivery_fee) : "Free"}</dd>
+            <dt className="total">Total</dt><dd className="total">{rupees(cart.total)}</dd>
+          </dl>
+          <div className={cart.total > budget ? "budget over" : "budget"}>
+            <div role="img" aria-label={`${rupees(cart.total)} of your ${rupees(budget)} limit`}><i style={{ width: `${used}%` }} /></div>
+            <p>{cart.total > budget ? <><TriangleAlert aria-hidden="true" />{rupees(cart.total - budget)} over your limit</> : `${rupees(budget - cart.total)} left of ${rupees(budget)}`}</p>
+          </div>
+          <p className="eta"><Clock aria-hidden="true" />About {cart.eta_min} min to {profile.city}</p>
+          {!waiting && <button className="primary wide" disabled={locked} onClick={() => { onClose(); send({ review: true }, "Review my order"); }}>Review order</button>}
+        </section>
+      )}
+
+      <section className="rules">
+        <h3>Your rules</h3>
+        <ul>
+          <li><Leaf aria-hidden="true" />{diet === "nonveg" ? "Eats everything" : `${diet[0].toUpperCase()}${diet.slice(1)} only`}</li>
+          <li><ShieldAlert aria-hidden="true" />{allergens.length ? `No ${words(allergens)}` : "No allergies given"}</li>
+          <li><Wallet aria-hidden="true" />Up to {rupees(budget)}</li>
+          <li><Clock aria-hidden="true" />{rules.max_eta_min ? `Within ${rules.max_eta_min} min` : "Any delivery time"}</li>
+        </ul>
+        <p>
+          {fromChat && <button className="link" disabled={locked} onClick={clearLimits}>Clear what I said in chat</button>}
+          <Link href="/preferences" onClick={onClose}>Edit preferences</Link>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/** The cart as a side drawer, or a bottom sheet on a phone. The browser's own dialog keeps focus inside and closes on Escape. */
+export function CartSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+  return (
+    <dialog ref={dialog} className="sheet" aria-label="Your cart" onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>
+      {open && <CartPanel onClose={onClose} />}
+    </dialog>
   );
 }
