@@ -104,6 +104,8 @@ The Add button on a dish card and the Review order button also go through `/api/
 - `web/components/` has one file for each part of the screen, such as `DishCard`, `SafetyReceipt`, `OrderReview`, `CartPanel` and `OrderTracker`. The styles are plain CSS in `web/app/styles/`.
 - Dish cards are drawn from the search tool's own result (the `results` event), never from the model's words.
 - When nothing fits the budget or time, the search returns the smallest change that would work. The limit is raised only if the user presses that option. Diet and allergies are never relaxed.
+- Every line of the safety receipt, with its tick or warning, is worked out by `receipt_checks` in `api/commerce.py`. The page only displays it.
+- A cart is replaced by a dish from another restaurant only after the user says so: in a dialog for the Add button, or with a yes in chat. The model cannot do it, because code drops `replace_cart` from its calls.
 - The order tracker asks the API for the status every 5 seconds.
 - `/approve/[id]` is where an outside assistant sends the user for the extra approval.
 - The API sends times in IST with their offset, and the pages always show IST, wherever the browser is.
@@ -146,3 +148,4 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | `gpt-oss-20b` on Groq is tried before Gemini, because each Groq model has its own free limit |
 | 21 Dec 2026 | A search for a cuisine that does not exist names the real ones. The small model searched for "Indian" cuisine, found nothing, and told the user there was no chicken biryani |
 | 21 Dec 2026 | When a user asks for the closest match, Genie searches again without words. In the first eval run it kept refusing to pick a snack when no dessert fitted the budget |
+| 21 Dec 2026 | The server sends each receipt line. Before, the page wrote them, and told users who had accepted the fish risk that only veg dishes were allowed |
