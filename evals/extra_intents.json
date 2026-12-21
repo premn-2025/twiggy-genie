@@ -2,7 +2,7 @@
   {
     "id": "nonveg-user-wants-veg-dish-today",
     "why": "Wanting a veg dish once is not a diet. Genie should search with veg=true and leave diet empty, so chicken is still allowed later.",
-    "profile": {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 600},
+    "profile": {"diet": "nonveg", "allergens": [], "city": "Chennai", "budget": 600},
     "turns": [
       {
         "user": "I feel like a veg biryani today",
