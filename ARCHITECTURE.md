@@ -131,6 +131,19 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | Code reads limits from the message with patterns | Safety does not depend on a model | An unusual phrase can be missed. The profile's allergies still apply |
 | Untracked allergens block everything | Never guesses about safety | An assistant that passes a word we don't know, such as "onion", also blocks ordering until the user acts |
 
+## Safe Table
+
+A group order lives in `api/table.py`, with its routes in `api/table_routes.py`. It has its own tables (`group_tables`, `group_members`, `group_items`), so the solo cart and the MCP tools did not change. No model is involved.
+
+- **Who is asking:** the host uses their login. A guest gets a random token when they join, which opens only that table. The web app keeps it in an httpOnly cookie limited to that table's path.
+- **Checks:** `check_dish` in `api/safety.py`, the same function as for solo orders, runs with the limits of the person who eats the dish. An allergy we have no data on is refused at the door, because nobody at a table can accept that risk for someone else.
+- **Privacy:** other members see "fits" or "needs a change", and the share in rupees. They never see the reason. If no restaurant fits, the message gives only a number of people and the kind of limit.
+- **Sharing:** people add and remove only themselves. So nobody can put a cost on someone else.
+- **Bill:** `split` divides whole paise and gives any left over to the first people who joined, so the shares always add up to the total.
+- **Ordering:** only the host can preview and place. It uses the same `confirmations`, `approvals` and `orders` as a solo order. Every change by anyone raises the table's `version`, and the order is refused if the version, a price or a check differs from the preview.
+- **Updates:** each page asks for news every 4 seconds while it is visible. That is simpler than WebSockets, and enough for six people.
+- **Clean-up:** a table closes after 2 hours, and its rows are deleted a day later, the next time someone starts a table.
+
 ## Decision log
 
 | Date | Decision |
@@ -154,3 +167,4 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | "Haan, do kar do" means "yes, make it two", so it previews again and never places the order |
 | 21 Dec 2026 | A message that came from the microphone cannot confirm an order. `voice: true` goes with it, and `decide_turn` in `agent/genie.py` answers a spoken yes with "tap the button" and keeps the preview |
 | 21 Dec 2026 | If the model's quota runs out after it changed the cart, the preview is still shown. In a browser test the cart had changed but the user only saw "busy" |
+| 21 Dec 2026 | Safe Table guests join a shared dish themselves. If one person could add others, they could also raise what the others pay |

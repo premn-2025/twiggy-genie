@@ -40,7 +40,9 @@ export function DietField({ profile }: { profile?: Profile }) {
   );
 }
 
-export function AllergyField({ profile }: { profile?: Profile }) {
+const NOTE = "Restaurants only declare the ones above, apart from fish. For anything else, we ask you to accept the risk before you can order.";
+
+export function AllergyField({ profile, note = NOTE }: { profile?: Profile; note?: string }) {
   const known = ALLERGENS.map(([value]) => value);
   return (
     <>
@@ -52,7 +54,7 @@ export function AllergyField({ profile }: { profile?: Profile }) {
       </fieldset>
       <label htmlFor="other">Something else? Separate with commas</label>
       <input id="other" name="other" maxLength={100} aria-describedby="other-note" defaultValue={profile?.allergens.filter((a) => !known.includes(a)).join(", ")} />
-      <small id="other-note">Restaurants only declare the ones above, apart from fish. For anything else, we ask you to accept the risk before you can order.</small>
+      <small id="other-note">{note}</small>
     </>
   );
 }

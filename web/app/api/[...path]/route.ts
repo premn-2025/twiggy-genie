@@ -1,9 +1,11 @@
 // Passes every /api call on to the Python API.
 // The login token lives in an httpOnly cookie, so scripts in the page can never read it. This file adds it to each request.
+// A Safe Table guest has no login. Their token for that one table is kept the same way, and the browser only sends it to that table's path.
 import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const COOKIE = "twiggy_session";
+const TABLE_COOKIE = "twiggy_table";
 
 export const maxDuration = 60; // seconds: a chat reply, or waking the free server, can be slow
 
@@ -12,6 +14,8 @@ async function forward(request: NextRequest) {
   const token = request.cookies.get(COOKIE)?.value;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
+  const tableToken = request.cookies.get(TABLE_COOKIE)?.value;
+  if (tableToken) headers["X-Table-Token"] = tableToken;
 
   let answer: Response;
   try {
@@ -34,6 +38,18 @@ async function forward(request: NextRequest) {
       sameSite: "lax", // other websites cannot send it with their own POST requests
       path: "/",
       maxAge: 7 * 24 * 60 * 60,
+    });
+    return response;
+  }
+
+  if (answer.ok && /^\/api\/tables\/[\w-]+\/join$/.test(pathname)) {
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set(TABLE_COOKIE, (await answer.json()).token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: pathname.replace(/\/join$/, ""),
+      maxAge: 2 * 60 * 60,
     });
     return response;
   }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, LogOut, MapPin, MessageCircle, ReceiptText, Settings, ShoppingBag, SlidersHorizontal, SquarePen, WifiOff } from "lucide-react";
+import { Compass, LogOut, MapPin, MessageCircle, ReceiptText, Settings, ShoppingBag, SlidersHorizontal, SquarePen, Users, WifiOff } from "lucide-react";
 import { rupees, words } from "@/lib/api";
 import { cartCount, useApp } from "@/lib/store";
 import { Logo, Mark } from "./Brand";
@@ -13,6 +13,7 @@ import CartPanel, { CartSheet } from "./CartPanel";
 const PAGES = [
   { href: "/", name: "Discover", Icon: Compass },
   { href: "/chat", name: "Genie chat", Icon: MessageCircle },
+  { href: "/table", name: "Safe Table", Icon: Users, desktopOnly: true }, // on a phone, Discover links to it
   { href: "/orders", name: "My orders", Icon: ReceiptText },
   { href: "/preferences", name: "Food preferences", short: "Preferences", Icon: SlidersHorizontal },
   { href: "/settings", name: "Settings", Icon: Settings, desktopOnly: true },

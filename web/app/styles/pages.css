@@ -19,6 +19,7 @@
 .hero h1 { font-size: clamp(30px, 3.2vw, 42px); line-height: 1.06; letter-spacing: -0.035em; }
 .hero .picture { position: relative; overflow: hidden; border-radius: 0 28px 28px 0; }
 .hero .composer { position: absolute; z-index: 1; left: 44px; right: 44px; bottom: 30px; min-height: 64px; align-items: center; color: var(--ink); border-color: transparent; box-shadow: 0 14px 34px -12px rgb(0 0 0 / 45%); }
+.below > .try { flex: 1; }
 .below { display: flex; align-items: start; justify-content: space-between; gap: 8px 20px; margin-top: -16px; }
 .try { flex-wrap: wrap; }
 .connect { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 14px; }
@@ -107,7 +108,8 @@
   .hero .words { gap: 6px; padding: 20px 22px 14px; }
   .hero .picture { border-radius: 0 0 var(--r-l) var(--r-l); }
   .hero .composer { left: 14px; right: 14px; bottom: 14px; padding-left: 16px; }
-  .below { flex-direction: column; margin-top: -14px; }
+  .below > .try { flex: none; }
+  .below { flex-flow: row wrap; justify-content: flex-start; margin-top: -14px; }
   .try { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 32px); margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; }
   .page { padding: 22px 16px 40px; }
   .orders a { gap: 12px; }

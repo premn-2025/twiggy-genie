@@ -5,7 +5,7 @@ import { Receipt } from "@/lib/api";
 const ICONS = { pass: Check, warn: TriangleAlert, fail: X, info: Info };
 const SPOKEN = { pass: "Passed", warn: "Needs attention", fail: "Failed", info: "For information" };
 
-export default function SafetyReceipt({ receipt }: { receipt: Receipt }) {
+export default function SafetyReceipt({ receipt, title = "Your order, verified" }: { receipt: Pick<Receipt, "checks">; title?: string }) {
   const list = receipt.checks ?? [];
   if (!list.length) return null; // a preview saved before the API sent its checks
   const warnings = list.filter((r) => r.state === "warn" || r.state === "fail").length;
@@ -14,7 +14,7 @@ export default function SafetyReceipt({ receipt }: { receipt: Receipt }) {
       <header>
         <span className="seal">{warnings ? <TriangleAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}</span>
         <div>
-          <h4>{warnings ? "Checked, with a note for you" : "Your order, verified"}</h4>
+          <h4>{warnings ? "Checked, with a note for you" : title}</h4>
           <p>Checked by code, not by AI</p>
         </div>
       </header>

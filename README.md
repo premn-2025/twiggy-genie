@@ -120,7 +120,8 @@ The API, the MCP server, Genie and the web app are all deployed.
 | G3 Live tracking in chat | Done. The stages move faster than a real delivery, and the app says so |
 | Hinglish | Done. Limits, allergies, quantities and a yes are read by code in Hinglish and common Hindi-script words, and Genie answers in Hinglish |
 | Voice | Speech becomes text in the message box, in English or Hindi, and can be edited before sending. A spoken "yes" never places an order: that needs a tap on Confirm. It uses the browser's own speech recognition, so the browser maker may process the audio. The button is hidden in browsers without it, such as Firefox. Tested with a scripted recogniser, not yet with a real microphone |
-| Group orders, time and weather suggestions | Not finished. Discover picks dishes by time of day |
+| Group orders (Safe Table) | Done. The host shares a link, up to six people join without an account, and each dish is checked against the limits of whoever eats it. Shared dishes and the delivery fee are split to the paisa, and only the host can order. Nobody sees another person's diet, allergies or budget |
+| Time and weather suggestions | Partly: Discover picks dishes by time of day. Weather is not used |
 
 ## Eval results
 
