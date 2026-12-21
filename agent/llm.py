@@ -76,13 +76,13 @@ async def stream(provider: Provider, messages, tools, on_text) -> tuple[dict, di
         async with http.stream("POST", provider.url + "/chat/completions", json=body,
                                headers={"Authorization": f"Bearer {provider.key}"}) as response:
             if response.status_code != 200:
-                raise ModelUnavailable(f"{response.status_code} {(await response.aread()).decode()[:200]}")
+                raise ModelUnavailable(f"status {response.status_code}")  # not the text: it can repeat what the user or model wrote
             async for line in response.aiter_lines():
                 if not line.startswith("data: ") or line == "data: [DONE]":
                     continue
                 chunk = json.loads(line[6:])
                 if chunk.get("error"):
-                    raise ModelUnavailable(str(chunk["error"])[:200])
+                    raise ModelUnavailable("error in the stream")
                 usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or usage
                 for choice in chunk.get("choices", []):
                     delta = choice.get("delta") or {}

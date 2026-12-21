@@ -12,5 +12,6 @@ url = os.environ.get("DATABASE_URL", "postgresql://twiggy:twiggy@localhost:5433/
 url = url.replace("postgresql://", "postgresql+psycopg://", 1)
 
 # pool_pre_ping replaces connections that died while Neon was suspended.
-engine = create_engine(url, pool_pre_ping=True)
+# hide_parameters keeps emails, password hashes and messages out of the log when a query fails.
+engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)

@@ -116,6 +116,25 @@ The Add button on a dish card and the Review order button also go through `/api/
 
 Words are matched against dish names and cuisines first. A restaurant's name counts only when the whole search is that name, because names say little about the food: "Biryani Express 31" sells desserts. When no dish matches every word, or matches were hidden for safety, the result says so.
 
+## Security
+
+| Risk | What stops it |
+|---|---|
+| Reading or changing someone else's data | Every query filters on the user id from the token. `tests/test_security.py` tries carts, orders, approvals, profiles, limits, chats and tables as another user |
+| Injected scripts | `web/proxy.ts` sends a Content-Security-Policy with a new nonce for each page view. Only scripts with it run, and pages can only talk to our own site. The login token is in an `httpOnly` cookie |
+| Our pages inside another site | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
+| Device access | `Permissions-Policy` allows the microphone on our own pages, and nothing else |
+| Oversized requests | `api/guard.py` counts the bytes and refuses anything over 64 KB. Recordings may be 2 MB, but only after the login is checked |
+| Password guessing | 10 tries a minute for each email, argon2id hashes, and the same time for unknown emails |
+| Secrets in answers or logs | Keys are only in environment variables. Errors never repeat what was sent, and the log has no query values or model text |
+
+What it does not cover:
+
+- Styles may be inline (`'unsafe-inline'`), because React sets style attributes. That could change how a page looks, but not run code.
+- Sign-up says when an email already has an account. Hiding that needs email verification, which we do not have.
+- Rate limits are per server and reset when it restarts.
+- Anyone with a Safe Table link can join that table until it is full or closes.
+
 ## Trade-offs
 
 | Choice | Benefit | Cost |
@@ -175,3 +194,4 @@ A group order lives in `api/table.py`, with its routes in `api/table_routes.py`.
 | 21 Dec 2026 | For Hinglish, Whisper is told the language is English and given an example in Roman letters. With the language set to Hindi it wrote Hindi script every time |
 | 21 Dec 2026 | Password rules are checked by `check_password` in `api/auth.py`, at sign-up and at a change, but not at login, so older accounts still work. Common passwords come from the UK NCSC's public list, in `api/common_passwords.txt` |
 | 21 Dec 2026 | Changing the password logs out every other token of that account, assistants included. The shared test logins refuse the change, or one visitor could lock out the rest |
+| 21 Dec 2026 | Pages are rendered for each view instead of in advance, because a page built in advance cannot carry a fresh CSP nonce |

@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: "Twiggy Genie",
   description: "Your cravings. Your rules. Tell Genie what you feel like, and it finds food that fits your diet, allergies and budget.",
 };
+export const dynamic = "force-dynamic"; // a page built in advance could not carry the nonce from proxy.ts
 export const viewport: Viewport = { themeColor: "#FAF8F4", viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
