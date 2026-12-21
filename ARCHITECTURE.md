@@ -11,7 +11,7 @@ flowchart LR
     Web[Web app<br/>web/] --> REST
     Web --> Genie[Genie agent<br/>agent/] --> MCP
     Genie -- limits and the second yes --> Core
-    Genie --> Models[Groq, then Gemini]
+    Genie --> Models[Groq large, Groq small, Gemini]
     Other[Claude, Cursor, other assistants] --> MCP
     Core[Commerce core<br/>api/commerce.py] --> Safety[Safety rules<br/>api/safety.py]
     Core --> DB[(Postgres)]
@@ -75,7 +75,7 @@ Money is stored in whole paise. Every query for user data filters on the user id
 | File | Job |
 |---|---|
 | `agent/decide.py` | Decisions made without a model: is this a clear yes, "make it two", too vague, and which limits are in the message |
-| `agent/llm.py` | Streams one answer from Groq. If Groq fails or is out of quota, it uses Gemini |
+| `agent/llm.py` | Streams one answer. Tries `gpt-oss-120b` on Groq, then `gpt-oss-20b` on Groq, then Gemini, moving on when one fails or is out of quota |
 | `agent/genie.py` | Runs one chat turn |
 | `agent/routes.py` | `/api/chat`: sends each step to the browser as it happens |
 
@@ -143,3 +143,6 @@ Words are matched against dish names and cuisines first. A restaurant's name cou
 | 21 Dec 2026 | Genie's model does not get `preview_order` either. Code previews after every cart change, so the card cannot be forgotten |
 | 21 Dec 2026 | When search hides dishes, it names a dish and the reason. Before, a model told a user with a shellfish allergy that prawn dishes "aren't available" |
 | 21 Dec 2026 | "Show me" requests do not get the cart tool, and a claimed cart change that did not happen is replaced. In browser tests the model did both things wrong, and prompt wording alone did not stop it |
+| 21 Dec 2026 | `gpt-oss-20b` on Groq is tried before Gemini, because each Groq model has its own free limit |
+| 21 Dec 2026 | A search for a cuisine that does not exist names the real ones. The small model searched for "Indian" cuisine, found nothing, and told the user there was no chicken biryani |
+| 21 Dec 2026 | When a user asks for the closest match, Genie searches again without words. In the first eval run it kept refusing to pick a snack when no dessert fitted the budget |

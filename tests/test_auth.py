@@ -7,6 +7,7 @@ from api import clock, routes
 from api.auth import find_token
 from api.db import SessionLocal
 from api.models import ApiToken, User
+from data.importer import TEST_PASSWORD, TEST_USERS, add_test_users
 from tests.conftest import Client
 
 PERSON = {"password": "long enough", "diet": "veg", "allergens": ["Groundnuts"], "city": "bangalore", "budget": 500}
@@ -102,3 +103,17 @@ def test_users_cannot_reach_each_others_data(new_user):
     assert b.get(f"/orders/{order}").status_code == 404
     assert b.post(f"/orders/{order}/cancel").status_code == 404
     assert a.get(f"/orders/{order}").json()["status"] == "PLACED"
+
+
+def test_test_logins_work_and_are_put_back(http):
+    for person in TEST_USERS:  # conftest has only one city
+        person.city = "Pune"
+    with SessionLocal() as db:
+        add_test_users(db)
+    login = {"email": "nonveg@example.com", "password": TEST_PASSWORD}
+    user = Client(http, http.post("/api/login", json=login).json()["token"])
+    assert user.get("/profile").json()["allergens"] == ["shellfish"]
+    user.put("/profile", diet="veg", allergens=[], city="Pune", budget=1)
+    with SessionLocal() as db:
+        add_test_users(db)
+    assert user.get("/profile").json() == {"diet": "nonveg", "allergens": ["shellfish"], "city": "Pune", "budget": 600}

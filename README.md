@@ -46,6 +46,15 @@ What we assume where the dataset is silent:
 - **Address:** a user's address is the centre of their city's restaurants.
 - **No budget given:** ₹2,000.
 
+## Test logins
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg@example.com` | `twiggy-test-2026` | Veg, peanut allergy, Bengaluru, ₹500 |
+| `nonveg@example.com` | `twiggy-test-2026` | Eats everything, shellfish allergy, Chennai, ₹600 |
+
+These accounts are shared, so someone else may have left a cart or an order in them. For a clean start, sign up: any email works and none is sent. The data importer creates both accounts, and puts their profiles back to the table above each time it runs.
+
 ## Get a test token
 
 PowerShell:
@@ -108,7 +117,7 @@ The API and MCP server are deployed. Genie and the web app work locally and are 
 
 - A confirmation id proves that a preview happened, not that a person agreed. An outside assistant can call `preview_order` and `place_order` back to back, so keep its tool-approval prompt on.
 - Allergy checks use the restaurant's declared allergens. They cannot rule out traces in the kitchen.
-- Genie runs on free model quotas. Groq allows 100 requests a day, and one chat message uses about two or three. After that Genie uses Gemini, and if both are used up it says so.
+- Genie runs on free model quotas. Groq allows 100 requests a day for each model, and one chat message uses about two to four. Genie tries `gpt-oss-120b`, then `gpt-oss-20b`, then Gemini. If all are used up it says so.
 
 ## Photos
 

@@ -1,6 +1,7 @@
 """Load the official restaurants and dishes, from JSON or CSV, into the database.
 
 Run: python -m data.importer data/restaurants.json data/dishes.json
+It also creates the test logins listed in the README.
 Running it again updates existing rows. Bad rows are reported and skipped.
 """
 import csv
@@ -11,12 +12,23 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 
-from api.db import engine
-from api.models import Base, Dish, Restaurant
+from api import auth, commerce
+from api.db import SessionLocal, engine
+from api.errors import ServiceError
+from api.models import Base, Dish, Restaurant, User
+from api.schemas import Signup
 from api.vocab import ALLERGENS, normalise_allergens
+
+
+# Public on purpose: reviewers use these on the live site. They hold no real data.
+TEST_PASSWORD = "twiggy-test-2026"
+TEST_USERS = [
+    Signup(email="veg@example.com", password=TEST_PASSWORD, diet="veg", allergens=["peanut"], city="Bengaluru", budget=500),
+    Signup(email="nonveg@example.com", password=TEST_PASSWORD, diet="nonveg", allergens=["shellfish"], city="Chennai", budget=600),
+]
 
 
 class RestaurantRow(BaseModel):
@@ -118,9 +130,24 @@ def import_files(restaurants_path: Path, dishes_path: Path, engine=engine):
     return len(restaurants), len(dishes), errors
 
 
+def add_test_users(db):
+    """Create the test logins. If they exist, put their profile back to what the README says."""
+    for person in TEST_USERS:
+        try:
+            auth.signup(db, person)
+        except ServiceError as error:
+            if error.code != "EMAIL_TAKEN":
+                raise
+            user_id = db.scalar(select(User.id).where(User.email == person.email))
+            commerce.update_profile(db, user_id, person)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit("Usage: python -m data.importer RESTAURANTS_FILE DISHES_FILE")
     n_restaurants, n_dishes, problems = import_files(Path(sys.argv[1]), Path(sys.argv[2]))
     print(f"Imported {n_restaurants} restaurants and {n_dishes} dishes; {len(problems)} rows rejected")
     print("\n".join(problems[:50]))
+    with SessionLocal() as db:
+        add_test_users(db)
+    print(f"Test logins ready: {', '.join(person.email for person in TEST_USERS)}")

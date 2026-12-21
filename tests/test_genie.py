@@ -5,6 +5,7 @@ The rest is real: the chat route, the event stream, /mcp and the database.
 import json
 import time
 
+import anyio
 import httpx
 import pytest
 
@@ -238,6 +239,30 @@ def test_model_failure_is_a_polite_message(chat, monkeypatch):
         raise llm.ModelUnavailable
     monkeypatch.setattr(llm, "complete", broken)
     assert "try again" in user.send("biryani")["text"]
+
+
+def test_models_are_tried_in_order(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    tried = []
+
+    async def limited(provider, *_):
+        tried.append(provider.model)
+        if provider.name == "groq":
+            raise llm.ModelUnavailable("429")
+        return {"content": "hi"}, {}
+    monkeypatch.setattr(llm, "stream", limited)
+    assert anyio.run(llm.complete, [], [], None)[0] == {"content": "hi"}
+    assert tried == ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "gemini-3.5-flash-lite"]
+
+
+def test_chat_limit_is_for_each_user(chat):
+    busy, other = chat(), chat()
+    def send():
+        return httpx.post(busy.base + "/api/chat", json={"message": "make it two"}, headers=busy.headers)
+    codes = [send().status_code for _ in range(25)]  # 25 is over the limit even if a new minute starts halfway
+    assert codes[:12] == [200] * 12 and 429 in codes
+    assert other.send("make it two")["text"]
 
 
 def test_assistant_tokens_cannot_use_chat(new_user):
