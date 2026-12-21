@@ -1,0 +1,237 @@
+"""Genie with a scripted stand-in for the model, so no quota is used and every run is the same.
+
+The rest is real: the chat route, the event stream, /mcp and the database.
+"""
+import json
+
+import httpx
+import pytest
+
+from agent import llm
+from agent.decide import Limits, is_vague, is_yes, quantity_only, read_limits
+from api.db import SessionLocal
+from api.models import Restaurant
+
+
+# --- decisions made by code ---
+
+@pytest.mark.parametrize("text,expected", [
+    ("yes", True), ("Yes!", True), ("yes please", True), ("haan ji", True), ("ok, place it", True), ("go ahead", True), ("Confirm", True),
+    ("yes but make it two", False), ("no", False), ("yes, no onions", False), ("not yet", False), ("", False), ("please", False),
+    ("is it spicy?", False), ("order something else", False)])
+def test_yes(text, expected):
+    assert is_yes(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("make it two", 2), ("Make it 3 please", 3), ("two of them", 2), ("change it to four", 4), ("two dosas", None),
+    ("make it spicy", None), ("make it two and add a dosa", None)])
+def test_quantity(text, expected):
+    assert quantity_only(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("something nice", True), ("order me something", True), ("I'm hungry", True), ("something spicy", False), ("hi", False),
+    ("a dessert", False), ("surprise me", True)])
+def test_vague(text, expected):
+    assert is_vague(text) is expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian", Limits("veg", ["peanut"], 300, 30)),
+    ("a vegetarian dinner without dairy under 350", Limits(None, ["dairy"], 350)),
+    ("chinese food, I am allergic to soy", Limits(None, ["soy"])),
+    ("jain food, gluten free", Limits(None, ["gluten"])),
+    ("a dessert under ₹1,150", Limits(None, [], 1150)),
+    ("Kuch teekha mangao, 300 ke andar, moongphali nahi", Limits(None, ["peanut"], 300)),
+    ("allergic to peanuts, dairy and eggs", Limits(None, ["dairy", "egg", "peanut"])),
+    ("I have a kiwi allergy", Limits(None, ["kiwi"])),
+    ("under 30 minutes", Limits(None, [], None, 30)),
+    ("I'm not allergic to peanuts", Limits()), ("no thanks", Limits()), ("no onions please", Limits()),
+    ("I feel like a veg biryani today", Limits()), ("chicken biryani for two", Limits())])
+def test_limits_in_a_message(text, expected):
+    assert read_limits(text) == expected
+
+
+# --- whole turns ---
+
+def call(name, **args):
+    return {"role": "assistant", "content": None,
+            "tool_calls": [{"id": "c1", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+
+
+def text(words):
+    return {"role": "assistant", "content": words}
+
+
+class Chat:
+    def __init__(self, url, monkeypatch, **profile):
+        self.base = url.removesuffix("/mcp")
+        person = {"password": "long enough", "diet": "nonveg", "allergens": [], "city": "Pune", "budget": 1000}
+        person["email"] = f"genie-{id(self)}-{len(profile)}@example.com"
+        self.person = person | profile
+        response = httpx.post(self.base + "/api/signup", json=self.person)
+        assert response.status_code == 200, response.text
+        self.headers = {"Authorization": "Bearer " + response.json()["token"]}
+        self.script, self.seen = [], []
+
+        async def fake(messages, tools, on_text):
+            self.seen.append((messages, tools))
+            message = self.script.pop(0)
+            if message["content"]:
+                await on_text(message["content"])
+            return message, {"model": "fake", "input": 0, "output": 0}
+        monkeypatch.setattr(llm, "complete", fake)
+
+    def get(self, path):
+        return httpx.get(self.base + "/api" + path, headers=self.headers).json()
+
+    def send(self, message="", script=(), confirm=None):
+        """Send a message and return its events, grouped by type."""
+        self.script[:] = script
+        response = httpx.post(self.base + "/api/chat", json={"message": message, "confirm": confirm}, headers=self.headers, timeout=30)
+        assert response.status_code == 200, response.text
+        events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+        assert events[-1]["type"] == "done", events
+        assert not self.script, "the model was called less often than expected"
+        grouped = {"text": "".join(e["text"] for e in events if e["type"] == "text"), "tools": [e["name"] for e in events if e["type"] == "tool" and e["ok"] is not None]}
+        return grouped | {e["type"]: e[e["type"]] for e in events if e["type"] in ("cart", "card", "order", "limits")}
+
+
+@pytest.fixture
+def chat(url, http, monkeypatch):
+    return lambda **profile: Chat(url, monkeypatch, **profile)
+
+
+ADD_RICE = [call("add_to_cart", dish_id="plain"), text("Added the rice.")]
+
+
+def test_order_needs_a_yes(chat):
+    user = chat()
+    first = user.send("zed rice please", [call("search_restaurants", query="zed rice"), *ADD_RICE])
+    assert first["tools"] == ["search_restaurants", "add_to_cart", "preview_order"]
+    assert first["card"]["cart"]["total"] == 130 and "Shall I place this order?" in first["text"] and "order" not in first
+    done = user.send("yes")
+    assert done["tools"] == ["place_order"] and done["order"]["status"] == "PLACED"
+    assert done["order"]["placed_at"].endswith("+05:30") and done["cart"]["items"] == []
+    saved = user.get("/chat")
+    assert [m["role"] for m in saved["messages"]] == ["user", "assistant"] * 2 and saved["waiting"] is None
+
+
+def test_model_never_gets_order_tools_or_the_confirmation_id(chat):
+    user = chat()
+    shown = user.send("rice", ADD_RICE)["card"]["confirmation_id"]
+    user.send("is it spicy?", [text("No.")])
+    for messages, tools in user.seen:
+        assert not {"place_order", "preview_order"} & {t["function"]["name"] for t in tools}
+        assert shown not in json.dumps(messages)
+    sneaky = user.send("rice", [call("place_order", confirmation_id=shown), text("Sorry.")])
+    assert sneaky["tools"] == [] and "order" not in sneaky
+
+
+def test_anything_but_yes_drops_the_order(chat):
+    user = chat()
+    card = user.send("rice", ADD_RICE)["card"]
+    user.send("is it spicy?", [text("Not at all.")])
+    assert user.send("yes", [text("What would you like?")])["tools"] == []  # goes to the model: nothing is pending
+    assert "no longer current" in user.send(confirm=card["confirmation_id"])["text"]
+
+
+def test_confirm_button(chat):
+    user = chat()
+    old = user.send("rice", ADD_RICE)["card"]["confirmation_id"]
+    new = user.send("make it two")["card"]["confirmation_id"]
+    assert "no longer current" in user.send(confirm=old)["text"]
+    new = user.send("make it 2")["card"]["confirmation_id"]
+    assert user.send(confirm=new)["order"]["total"] == 230
+
+
+def test_make_it_two_acts_on_one_dish_and_asks_otherwise(chat):
+    user = chat()
+    assert "of what?" in user.send("make it two")["text"]
+    user.send("rice", ADD_RICE)
+    changed = user.send("make it two")
+    assert changed["cart"]["items"][0]["quantity"] == 2 and changed["card"]["cart"]["total"] == 230
+    user.send("and a curry", [call("add_to_cart", dish_id="onion"), text("Added.")])
+    asked = user.send("make it three")
+    assert "Which one: Zed Plain Rice or Zed Onion Curry?" in asked["text"] and "card" not in asked
+
+
+def test_vague_request_gets_exactly_one_question(chat):
+    user = chat()
+    asked = user.send("something nice")
+    assert asked["text"].endswith("?") and asked["tools"] == []
+    user.send("anything", ADD_RICE)
+    assert "already asked your one question" in user.seen[-1][0][0]["content"]
+
+
+def test_second_yes_above_budget(chat):
+    user = chat(budget=100)
+    assert user.send("rice", ADD_RICE)["card"]["approval_reasons"] == ["over_budget"]
+    again = user.send("yes")
+    assert "order" not in again and "₹130 is over your ₹100 limit" in again["text"]
+    assert user.send("yes")["order"]["total"] == 130
+
+
+def test_second_yes_above_2000_and_no_means_no(chat):
+    user = chat(budget=5000)
+    user.send("feast", [call("add_to_cart", dish_id="big"), text("Added.")])
+    assert "above ₹2,000" in user.send("yes")["text"]
+    assert "order" not in user.send("no, too much", [text("Okay, I won't order it.")])
+    assert "order" not in user.send("yes", [text("What would you like?")])
+
+
+def test_limits_hold_even_if_the_model_ignores_them(chat):
+    user = chat()
+    result = user.send("a sauce, no peanuts, I'm vegetarian", [call("add_to_cart", dish_id="nutty"), call("add_to_cart", dish_id="meat"), text("I can't add those.")])
+    assert result["limits"]["allergens"] == ["peanut"] and result["limits"]["diet"] == "veg"
+    assert "card" not in result and user.get("/cart")["items"] == []
+
+
+def test_wanting_veg_once_does_not_save_a_diet(chat):
+    user = chat()
+    user.send("I feel like a veg dish today", [call("search_restaurants", query="zed", veg=True), *ADD_RICE])
+    assert user.get("/limits")["diet"] is None
+    swapped = user.send("swap it for chicken", [call("add_to_cart", dish_id="meat", replace_dish_id="plain"), text("Swapped.")])
+    assert swapped["card"]["cart"]["items"][0]["dish_id"] == "meat"
+
+
+def test_tool_calls_are_capped(chat):
+    user = chat()
+    result = user.send("zed", [call("view_cart")] * 7 + [text("Done.")])
+    assert result["tools"].count("view_cart") == 6
+    assert user.seen[-1][1] == []  # no tools offered after the limit
+
+
+def test_failed_order_shows_a_new_card(chat):
+    user = chat()
+    user.send("rice", ADD_RICE)
+    try:
+        with SessionLocal.begin() as db:
+            db.get(Restaurant, "T1").delivery_fee = 4000
+        result = user.send("yes")
+        assert "order" not in result and result["card"]["cart"]["total"] == 140
+    finally:
+        with SessionLocal.begin() as db:
+            db.get(Restaurant, "T1").delivery_fee = 3000
+
+
+def test_model_failure_is_a_polite_message(chat, monkeypatch):
+    user = chat()
+
+    async def broken(*args):
+        raise llm.ModelUnavailable
+    monkeypatch.setattr(llm, "complete", broken)
+    assert "try again" in user.send("biryani")["text"]
+
+
+def test_assistant_tokens_cannot_use_chat(new_user):
+    user = new_user()
+    assert user.post("/chat", message="hi").json()["code"] == "WEB_LOGIN_REQUIRED"
+
+
+def test_search_offers_the_smallest_change(new_user):
+    message = new_user().get("/restaurants", query="zed onion curry", max_price=150).json()["message"]
+    assert "At Rs 200 there is Zed Onion Curry" not in message  # cheaper Zed dishes matched, so there is no need
+    message = new_user().get("/restaurants", query="zed", max_price=50, max_eta_min=500).json()["message"]
+    assert "At Rs 100 there is Zed Plain Rice from Test Kitchen" in message

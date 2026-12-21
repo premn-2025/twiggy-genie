@@ -1,16 +1,21 @@
 """Test setup: a separate twiggy_test database, so tests never touch development data."""
 import os
+import socket
+import threading
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import psycopg
 import pytest
+import uvicorn
 
 ADMIN_URL = os.environ.get("TEST_ADMIN_URL", "postgresql://twiggy:twiggy@localhost:5433/twiggy")
 os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + "/twiggy_test"  # must be set before api.db is imported
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from agent.routes import chat_limit  # noqa: E402
 from api import clock, routes  # noqa: E402
 from api.db import SessionLocal  # noqa: E402
 from api.main import app  # noqa: E402
@@ -71,9 +76,27 @@ class Client:
         return self.post("/orders", confirmation_id=confirmation_id)
 
 
+@pytest.fixture(scope="session")
+def url(database):
+    """The address of /mcp on a real server, for tests that need real HTTP."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    while not server.started:
+        assert thread.is_alive()
+        time.sleep(0.05)
+    os.environ["MCP_URL"] = f"http://127.0.0.1:{port}/mcp"  # so Genie finds the test server
+    yield os.environ["MCP_URL"]
+    server.should_exit = True
+    thread.join()
+
+
 @pytest.fixture
 def http(database):
-    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit):
+    for limit in (routes.signup_limit, routes.login_limit, routes.email_limit, routes.eval_limit, chat_limit):
         limit.counts = {}
     return TestClient(app)
 
