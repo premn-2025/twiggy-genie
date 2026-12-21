@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 
 from api.db import engine
@@ -110,6 +111,8 @@ def import_files(restaurants_path: Path, dishes_path: Path, engine=engine):
     dishes = [d | {"cuisine": cuisine[d["restaurant_id"]]} for d in dishes if d["restaurant_id"] in cuisine]
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
+        # create_all never changes a table that exists, so columns added later are listed here.
+        conn.execute(text("ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS pending JSONB"))
         upsert(conn, Restaurant, restaurants)
         upsert(conn, Dish, dishes)
     return len(restaurants), len(dishes), errors

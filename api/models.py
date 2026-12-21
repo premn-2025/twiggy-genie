@@ -171,3 +171,4 @@ class ChatSession(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     messages: Mapped[list] = mapped_column(default=list)
+    pending: Mapped[dict | None]  # what Genie is waiting for: a yes to a preview, or an answer to its question

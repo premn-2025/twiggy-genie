@@ -107,6 +107,15 @@ class PreviewOut(BaseModel):
     approval_url: str | None = Field(description="Page where the user must log in and approve this order themselves")
 
 
+class ChatLimits(BaseModel):
+    """What the user said in chat, on top of the profile."""
+    diet: str | None
+    allergens: list[str]
+    max_total: float | None
+    max_eta_min: int | None
+    blocking: list[str] = Field(description="Allergens we have no data on. Ordering stops until the logged-in user accepts the risk.")
+
+
 class OrderOut(BaseModel):
     order_id: int
     status: str

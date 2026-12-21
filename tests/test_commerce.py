@@ -48,6 +48,7 @@ def test_words_like_vegetarian_and_jain_filter_one_search(new_user):
 def test_search_says_when_matches_were_hidden(new_user):
     result = new_user(allergens=["shellfish"], city="Chennai").get("/restaurants", query="prawn").json()
     assert result["restaurants"] == [] and "hidden because of" in result["message"]
+    assert "Prawn" in result["message"] and "contains shellfish" in result["message"]  # the reason, so no assistant has to guess it
 
 
 def test_eta_is_prep_plus_travel():

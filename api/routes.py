@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from api import auth, clock, commerce
 from api.auth import current_token, get_db, web_token
-from api.schemas import Allergens, CartOut, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
+from api.schemas import Allergens, CartOut, ChatLimits, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
 router = APIRouter(prefix="/api")
 signup_limit = auth.RateLimit(30)  # for the whole server
@@ -96,6 +96,11 @@ def accept_untracked(data: AcceptUntracked, token=Depends(web_token), db=Depends
     commerce.accept_untracked(db, token.user_id, data.allergens)
 
 
+@router.get("/limits")
+def limits(token=Depends(current_token), db=Depends(get_db)) -> ChatLimits:
+    return commerce.view_limits(db, token.user_id)
+
+
 @router.post("/limits/reset", status_code=204)
 def reset_limits(token=Depends(web_token), db=Depends(get_db)):
     commerce.reset_limits(db, token.user_id)
@@ -124,6 +129,11 @@ def change_cart(data: CartChange, token=Depends(current_token), db=Depends(get_d
 @router.post("/orders/preview")
 def preview(data: PreviewIn, token=Depends(current_token), db=Depends(get_db)) -> PreviewOut:
     return commerce.preview_order(db, token.user_id, data.max_total)
+
+
+@router.get("/approvals/{confirmation_id}")
+def view_approval(confirmation_id: str, token=Depends(web_token), db=Depends(get_db)) -> dict:
+    return commerce.view_confirmation(db, token.user_id, confirmation_id)
 
 
 @router.post("/approvals/{confirmation_id}", status_code=204)

@@ -16,7 +16,7 @@ from api.errors import ServiceError
 from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, Order, OrderingContext, OrderItem,
                         Restaurant, User)
 from api.safety import check_dish, clean
-from api.schemas import (CartLine, CartOut, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, RestaurantOut,
+from api.schemas import (CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, RestaurantOut,
                          SearchOut)
 from api.vocab import ALLERGENS, normalise_allergens
 
@@ -177,12 +177,39 @@ def reset_limits(db, user_id: int):
 
 
 def set_preferences(db, user_id: int, max_total: float | None, max_eta_min: int | None):
-    """For Genie's own code, never a tool. The only way to extend a chat limit, after the user agrees."""
+    """For Genie's own code, never a tool: a limit the user typed, which may be higher than before. None leaves one as it is."""
     _, _, _, context = load(db, user_id)
-    context.max_total = None if max_total is None else round(max_total * 100)
-    context.max_eta_min = max_eta_min
+    if max_total is not None:
+        context.max_total = round(max_total * 100)
+    if max_eta_min is not None:
+        context.max_eta_min = max_eta_min
     context.version += 1
     db.commit()
+
+
+def tighten(context: OrderingContext, diet: str | None, allergens: list[str]):
+    """Save a diet or allergies said in chat. They can only get stricter."""
+    diet = safety.stricter_diet(context.diet, diet)
+    allergens = sorted(set(context.excluded_allergens) | set(normalise_allergens(allergens)))
+    if (diet, allergens) != (context.diet, context.excluded_allergens):
+        context.diet, context.excluded_allergens = diet, allergens
+        context.version += 1
+
+
+def note_limits(db, user_id: int, diet: str | None, allergens: list[str], max_total: float | None, max_eta_min: int | None):
+    """Save the limits Genie's code read in a message, before the model sees it."""
+    _, _, _, context = load(db, user_id)
+    tighten(context, diet, allergens)
+    db.commit()
+    if max_total is not None or max_eta_min is not None:
+        set_preferences(db, user_id, max_total, max_eta_min)
+
+
+def view_limits(db, user_id: int) -> ChatLimits:
+    user, _, _, context = load(db, user_id)
+    db.commit()
+    return ChatLimits(blocking=safety.blocking_allergens(get_limits(user, context)), diet=context.diet, allergens=context.excluded_allergens, max_eta_min=context.max_eta_min,
+                      max_total=None if context.max_total is None else context.max_total / 100)
 
 
 # --- search and menu ---
@@ -214,14 +241,13 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
     user, address, cart, context = load(db, user_id)
 
     # Save the diet, allergies and time limit, so later add, preview and place calls enforce them too.
-    chat_diet = safety.stricter_diet(context.diet, diet)
-    allergens = sorted(set(context.excluded_allergens) | set(normalise_allergens(exclude_allergens or [])))
+    tighten(context, diet, exclude_allergens or [])
     eta_limit = context.max_eta_min
     if max_eta_min is not None:
         # With an empty cart a new search may restate the time limit. After that it can only get stricter.
         eta_limit = max_eta_min if cart.restaurant_id is None or eta_limit is None else min(eta_limit, max_eta_min)
-    if (chat_diet, allergens, eta_limit) != (context.diet, context.excluded_allergens, context.max_eta_min):
-        context.diet, context.excluded_allergens, context.max_eta_min = chat_diet, allergens, eta_limit
+    if eta_limit != context.max_eta_min:
+        context.max_eta_min = eta_limit
         context.version += 1
     limits = get_limits(user, context)
     db.commit()
@@ -237,13 +263,15 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
     matches = {}  # restaurant id -> (restaurant, [(words matched, DishOut)])
     rows = db.execute(select(Dish, Restaurant).join(Restaurant, Restaurant.id == Dish.restaurant_id)
                       .where(Restaurant.city == address.city))
-    hidden = 0  # dishes that fit the words but not the user's diet or allergies
+    hidden = []  # dishes that fit the words but not the user's diet or allergies, each with the reason
+    dearer, slower = [], []  # dishes that fail only the price limit, or only the time limit
     for dish, restaurant in rows:
         score = match_score(words, dish, restaurant)
         if words and score == 0:
             continue
-        if check_dish(dish, limits):
-            hidden += 1
+        blocked = check_dish(dish, limits)
+        if blocked:
+            hidden.append(f"{clean(dish.name)} {blocked}")
             continue
         if veg and dish.food_type != "veg" or jain and not dish.jain_ok:
             continue
@@ -251,12 +279,14 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
             continue
         if cuisine and cuisine.lower() not in [c.lower() for c in restaurant.cuisines + [dish.cuisine]]:
             continue
-        if max_price is not None and dish.price > max_price * 100:
-            continue
         if min_rating is not None and restaurant.rating < min_rating:
             continue
         out = dish_out(dish, restaurant, address)
-        if eta_limit is not None and out.eta_min > eta_limit:
+        too_dear = max_price is not None and out.price > max_price
+        too_slow = eta_limit is not None and out.eta_min > eta_limit
+        if too_dear or too_slow:
+            if too_dear != too_slow and safety.is_open(restaurant, clock.now()):
+                (dearer if too_dear else slower).append((-score, out.price if too_dear else out.eta_min, out.name, clean(restaurant.name)))
             continue
         matches.setdefault(restaurant.id, (restaurant, []))[1].append((score, out))
 
@@ -274,8 +304,15 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
         message = "No dish matches every word. These are the closest: ask the user before choosing one."
     if not found:
         message = "Nothing matches all of these limits. Diet and allergy limits cannot be relaxed."
+        # The smallest change that would find something, so the user can choose.
+        if dearer:
+            _, price, name, place = min(dearer)
+            message += f" At Rs {price:g} there is {name} from {place}."
+        if slower:
+            _, minutes, name, place = min(slower)
+            message += f" In {minutes} minutes there is {name} from {place}."
     if hidden and words:
-        message = f"{message} {hidden} matching dishes were hidden because of the user's diet or allergies.".strip()
+        message = f"{len(hidden)} matching dishes were hidden because of the user's diet or allergies. For example, {hidden[0]}. {message}".strip()
     untracked = safety.blocking_allergens(limits)
     if untracked:
         message = untracked_warning(untracked)
@@ -413,7 +450,7 @@ def preview_order(db, user_id: int, max_total: float | None = None) -> PreviewOu
         expires_at=clock.now() + timedelta(minutes=CONFIRMATION_MINUTES))
     db.add(confirmation)
     db.commit()
-    return PreviewOut(confirmation_id=confirmation.id, expires_at=confirmation.expires_at, cart=current, receipt=receipt,
+    return PreviewOut(confirmation_id=confirmation.id, expires_at=clock.ist(confirmation.expires_at), cart=current, receipt=receipt,
                       approval_required=bool(reasons), approval_reasons=reasons,
                       approval_url=f"{WEB_URL}/approve/{confirmation.id}" if reasons else None)
 
@@ -435,6 +472,14 @@ def open_confirmation(db, user_id: int, confirmation_id: str) -> Confirmation:
     if confirmation.state == "invalidated":
         raise ServiceError("CONFIRMATION_INVALIDATED", "Something changed after the preview. Call preview_order again.")
     return confirmation
+
+
+def view_confirmation(db, user_id: int, confirmation_id: str) -> dict:
+    """What the approval page shows: the snapshot the user is asked to approve."""
+    lock_user(db, user_id)
+    confirmation = open_confirmation(db, user_id, confirmation_id)
+    return confirmation.snapshot | {"reasons": confirmation.approval_reasons, "approved": db.get(Approval, confirmation.id) is not None,
+                                    "expires_at": clock.ist(confirmation.expires_at).isoformat()}
 
 
 def approve(db, user_id: int, confirmation_id: str):
@@ -499,13 +544,13 @@ def order_status(order: Order) -> str:
 def order_out(db, order: Order) -> OrderOut:
     items = db.scalars(select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id))
     end = order.cancelled_at or clock.now()
-    timeline = [{"status": status, "at": (order.placed_at + timedelta(seconds=start)).isoformat()}
+    timeline = [{"status": status, "at": clock.ist(order.placed_at + timedelta(seconds=start)).isoformat()}
                 for status, start in LIFECYCLE if start == 0 or order.placed_at + timedelta(seconds=start) <= end]
     if order.cancelled_at:
-        timeline.append({"status": "CANCELLED", "at": order.cancelled_at.isoformat()})
+        timeline.append({"status": "CANCELLED", "at": clock.ist(order.cancelled_at).isoformat()})
     return OrderOut(order_id=order.id, status=order_status(order), restaurant=clean(db.get(Restaurant, order.restaurant_id).name),
                     items=[CartLine(dish_id=i.dish_id, name=i.name, price=i.price / 100, quantity=i.quantity) for i in items],
-                    total=order.total / 100, eta_min=order.eta_min, placed_at=order.placed_at, timeline=timeline)
+                    total=order.total / 100, eta_min=order.eta_min, placed_at=clock.ist(order.placed_at), timeline=timeline)
 
 
 def find_order(db, user_id: int, order_id: int) -> Order:
