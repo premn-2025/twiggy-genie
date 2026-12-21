@@ -188,17 +188,20 @@ def set_preferences(db, user_id: int, max_total: float | None, max_eta_min: int 
 
 def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = None, veg: bool = False,
                        max_price: float | None = None, min_rating: float | None = None, max_eta_min: int | None = None,
-                       exclude_allergens: list[str] | None = None, min_spice: int = 0, max_spice: int = 3) -> SearchOut:
+                       exclude_allergens: list[str] | None = None, min_spice: int = 0, max_spice: int = 3,
+                       diet: str | None = None) -> SearchOut:
+    """veg=True filters this search only. diet is what the user eats: it is saved, and can only get stricter."""
     user, address, cart, context = load(db, user_id)
 
-    # Save the allergies and time limit, so later add, preview and place calls enforce them too.
+    # Save the diet, allergies and time limit, so later add, preview and place calls enforce them too.
+    chat_diet = safety.stricter_diet(context.diet, diet)
     allergens = sorted(set(context.excluded_allergens) | set(normalise_allergens(exclude_allergens or [])))
     eta_limit = context.max_eta_min
     if max_eta_min is not None:
         # With an empty cart a new search may restate the time limit. After that it can only get stricter.
         eta_limit = max_eta_min if cart.restaurant_id is None or eta_limit is None else min(eta_limit, max_eta_min)
-    if allergens != context.excluded_allergens or eta_limit != context.max_eta_min:
-        context.excluded_allergens, context.max_eta_min = allergens, eta_limit
+    if (chat_diet, allergens, eta_limit) != (context.diet, context.excluded_allergens, context.max_eta_min):
+        context.diet, context.excluded_allergens, context.max_eta_min = chat_diet, allergens, eta_limit
         context.version += 1
     limits = get_limits(user, context)
     db.commit()

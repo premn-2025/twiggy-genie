@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from api import auth, clock, commerce
 from api.auth import current_token, get_db, web_token
-from api.schemas import CartOut, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
+from api.schemas import Allergens, CartOut, Diet, Login, MenuOut, OrderOut, PreviewOut, Profile, SearchOut, Signup, TokenOut
 
 router = APIRouter(prefix="/api")
 account_limit = auth.RateLimit(20)
@@ -20,7 +20,8 @@ class SearchIn(BaseModel):
     max_price: float | None = Field(default=None, ge=0)
     min_rating: float | None = None
     max_eta_min: int | None = Field(default=None, ge=1)
-    exclude_allergens: list[str] = []
+    exclude_allergens: Allergens = []
+    diet: Diet | None = None
     min_spice: int = 0
     max_spice: int = 3
 
@@ -37,7 +38,7 @@ class PreviewIn(BaseModel):
 
 
 class AcceptUntracked(BaseModel):
-    allergens: list[str]
+    allergens: Allergens
     understood: Literal[True] = Field(description="The user read the warning that these allergens are not checked")
 
 

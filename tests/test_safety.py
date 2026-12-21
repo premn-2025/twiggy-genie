@@ -101,6 +101,42 @@ def test_emptying_the_cart_clears_only_budget_and_time(new_user):
     assert user.preview()["receipt"]["budget"] == 1000
 
 
+def test_vegetarian_said_in_chat_blocks_chicken_for_a_nonveg_profile(new_user):
+    user = new_user(diet="nonveg")
+    user.add("meat")
+    confirmation = user.preview()["confirmation_id"]
+    found = user.get("/restaurants", query="zed", diet="veg").json()["restaurants"]
+    assert found and all(d["food_type"] == "veg" for r in found for d in r["dishes"])
+    assert user.place(confirmation).json()["code"] == "CONFIRMATION_INVALIDATED"
+    assert user.post("/orders/preview").json()["code"] == "DISH_NOT_ALLOWED"
+    user.add("meat", quantity=0)
+    assert user.add("meat").json()["code"] == "DISH_NOT_ALLOWED"  # still holds after emptying the cart
+
+
+def test_chat_diet_only_gets_stricter(new_user):
+    user = new_user(diet="nonveg")
+    for said, blocked, allowed in [("eggetarian", "meat", "egg"), ("veg", "egg", "onion"), ("jain", "onion", "plain"),
+                                   ("nonveg", "onion", "plain"), ("veg", "onion", "plain")]:
+        user.get("/restaurants", diet=said)
+        assert user.add(blocked).json()["code"] == "DISH_NOT_ALLOWED", said
+        assert user.add(allowed).status_code == 200, said
+    jain = new_user(diet="jain")
+    jain.get("/restaurants", diet="nonveg")
+    assert jain.add("onion").json()["code"] == "DISH_NOT_ALLOWED"  # never looser than the profile
+
+
+def test_veg_filter_alone_is_not_saved_as_a_diet(new_user):
+    user = new_user(diet="nonveg")
+    user.get("/restaurants", veg=True)
+    assert user.add("meat").status_code == 200
+
+
+def test_allergy_phrase_blocks_the_dish_not_the_whole_order(new_user):
+    user = new_user(allergens=["severe peanut allergy", "I'm lactose intolerant"])
+    assert user.add("nutty").json()["code"] == "DISH_NOT_ALLOWED"
+    assert user.add("plain").status_code == 200
+
+
 def test_time_limit_from_search_is_enforced_later(new_user):
     user = new_user()
     user.get("/restaurants", max_eta_min=5)

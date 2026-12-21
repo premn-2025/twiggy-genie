@@ -1,15 +1,16 @@
 """Input and output shapes, shared by REST and MCP. All money here is in rupees."""
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+Allergens = Annotated[list[Annotated[str, Field(max_length=100)]], Field(max_length=30)]
 
 
 class Profile(BaseModel):
     diet: Diet
-    allergens: list[str] = Field(default=[], max_length=30)
+    allergens: Allergens = []
     city: str = Field(min_length=1, max_length=60)
     budget: float = Field(ge=0, le=100000, description="Usual limit for one order, in rupees")
 

@@ -35,6 +35,13 @@ def diet_allows(diet: str, dish) -> bool:
     return False  # an unknown diet allows nothing
 
 
+STRICTNESS = ["nonveg", "eggetarian", "veg", "jain"]  # each diet allows less than the one before
+
+
+def stricter_diet(a: str | None, b: str | None) -> str | None:
+    return max((d for d in (a, b) if d), key=STRICTNESS.index, default=None)
+
+
 def check_dish(dish, limits: Limits) -> str | None:
     """Return why the dish is blocked, or None if it is allowed."""
     for diet in limits.diets:
