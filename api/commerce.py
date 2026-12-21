@@ -18,14 +18,14 @@ from api.models import (Address, Approval, Cart, CartItem, Confirmation, Dish, O
 from api.safety import check_dish, clean
 from api.schemas import (Alternative, AppliedLimit, CartLine, CartOut, ChatLimits, DishOut, MenuOut, OrderOut, PreviewOut, Profile, Receipt, ReceiptCheck,
                          RestaurantOut, SearchOut)
-from api.vocab import ALLERGENS, normalise_allergens
+from api.vocab import ALLERGENS, SEARCH_WORDS, normalise_allergens
 
 WEB_URL = os.environ.get("WEB_URL", "http://localhost:3000")
 CONFIRMATION_MINUTES = 10
 MAX_QUANTITY = 20
 # Simulator: seconds after placing the order when each status starts (a fast demo clock).
 LIFECYCLE = [("PLACED", 0), ("ACCEPTED", 30), ("PREPARING", 60), ("OUT_FOR_DELIVERY", 180), ("DELIVERED", 300)]
-FILLER = {"a", "an", "and", "the", "some", "something", "food", "dish", "dishes", "me", "for", "with", "order", "want", "restaurant",
+FILLER = {"kuch", "a", "an", "and", "the", "some", "something", "food", "dish", "dishes", "me", "for", "with", "order", "want", "restaurant",
           "i", "get", "please", "light", "breakfast", "lunch", "dinner", "meal", "snack"}
 
 
@@ -281,7 +281,7 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
     limits = get_limits(user, context)
     db.commit()
 
-    words = [w for w in split_words(query) if w not in FILLER]
+    words = [SEARCH_WORDS.get(w, w) for w in split_words(query) if w not in FILLER]
     # Some words are filters, not names. Like veg=True, they apply to this search only.
     if "spicy" in words:
         min_spice = max(min_spice, safety.SPICY)

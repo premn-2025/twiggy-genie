@@ -78,6 +78,11 @@ def test_search_filters(new_user):
     assert chinese and all("Chinese" in r["cuisines"] for r in chinese)
     spicy = user.get("/restaurants", query="something spicy").json()["restaurants"]
     assert spicy and all(d["spice"] >= 3 for r in spicy for d in r["dishes"])
+    # A live chat searched for the Hindi word and wrongly said there was nothing.
+    assert user.get("/restaurants", query="teekha").json()["restaurants"] == user.get("/restaurants", query="spicy").json()["restaurants"]
+    bengaluru = new_user(city="Bengaluru")  # no restaurant in Mumbai sells desserts
+    dessert = bengaluru.get("/restaurants", query="dessert").json()["restaurants"]
+    assert dessert and bengaluru.get("/restaurants", query="kuch meetha").json()["restaurants"] == dessert
 
 
 def test_search_ranks_the_dish_above_the_restaurant_name(new_user):

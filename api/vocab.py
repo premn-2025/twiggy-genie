@@ -31,6 +31,9 @@ FILLER = set("""a an any the i im am me my is are has have having to of from wit
     allergy allergies allergic allergen allergens intolerance intolerant intolerances sensitivity sensitive disease
     no without avoid free cant cannot dont eat contain contains containing product products food foods trace traces
     nahi nahin mat se ke hai mujhe mujhko bina koi kuch wala wali wale cheez cheezein""".split())
+# Hindi words that may reach the dish search. The prompt asks the model for English, but in a live test it searched for "teekha".
+SEARCH_WORDS = {"teekha": "spicy", "teekhi": "spicy", "teekhe": "spicy", "tikha": "spicy",
+                "meetha": "dessert", "meethi": "dessert", "mithai": "dessert"}
 NO_ALLERGIES = re.compile(r"none|nil|na|n/a|no( known| food| any)* allerg(y|ies|ens?)")
 
 
