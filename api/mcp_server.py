@@ -72,7 +72,7 @@ IMPORTANT = ToolAnnotations(read_only_hint=False, destructive_hint=True)  # clie
 @mcp.tool(annotations=CHANGE)
 def search_restaurants(
     query: Annotated[str, Field(max_length=200, description="Dish, cuisine or restaurant words, such as 'biryani' or 'spicy'")] = "",
-    cuisine: Annotated[str | None, Field(description="Exact cuisine, such as 'South Indian'")] = None,
+    cuisine: Annotated[str | None, Field(description="Exact cuisine, such as 'South Indian' or 'Chinese'. Leave empty unless the user names one.")] = None,
     veg: Annotated[bool, Field(description="Show only veg dishes in this search. For a one-time wish like 'a veg biryani today'. Not saved.")] = False,
     diet: Annotated[Diet | None, Field(description="What the user eats, only if they say it about themselves, like 'I'm vegetarian'. "
                                        "Saved for the whole order and can only get stricter.")] = None,

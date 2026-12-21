@@ -280,7 +280,9 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
                       .where(Restaurant.city == address.city))
     hidden = []  # dishes that fit the words but not the user's diet or allergies, each with the reason
     dearer, slower = [], []  # dishes that fail only the price limit, or only the time limit
+    cuisines = set()  # every cuisine in this city
     for dish, restaurant in rows:
+        cuisines.add(dish.cuisine)
         score = match_score(words, dish, restaurant)
         if words and score == 0:
             continue
@@ -330,8 +332,13 @@ def search_restaurants(db, user_id: int, query: str = "", cuisine: str | None = 
             _, minutes, _, dish, place = min(slower, key=lambda row: row[:3])
             message += f" In {minutes} minutes there is {dish.name} from {clean(place.name)}."
             alternatives.append(Alternative(kind="time", current=eta_limit, needed=minutes, dish=dish, restaurant_id=place.id, restaurant=clean(place.name)))
+    if not found and cuisine and cuisine.lower() not in {c.lower() for c in cuisines}:
+        # Small models invent cuisines such as "Indian", and then say the dish does not exist.
+        message = f"No restaurant here has the cuisine '{clean(cuisine)}'. Search again without a cuisine, or use one of: {', '.join(sorted(cuisines))}."
     if hidden and words:
-        message = f"{len(hidden)} matching dishes were hidden because of the user's diet or allergies. For example, {hidden[0]}. {message}".strip()
+        for_diet = [reason.endswith(" diet") for reason in hidden]
+        cause = "diet" if all(for_diet) else "diet and allergies" if any(for_diet) else "allergies"
+        message = f"{len(hidden)} matching dishes were hidden because of the user's {cause}. For example, {hidden[0]}. {message}".strip()
     untracked = safety.blocking_allergens(limits)
     if untracked:
         message = untracked_warning(untracked)

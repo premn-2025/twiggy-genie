@@ -48,7 +48,14 @@ def test_words_like_vegetarian_and_jain_filter_one_search(new_user):
 def test_search_says_when_matches_were_hidden(new_user):
     result = new_user(allergens=["shellfish"], city="Chennai").get("/restaurants", query="prawn").json()
     assert result["restaurants"] == [] and "hidden because of" in result["message"]
+    allergic = new_user(diet="nonveg", allergens=["egg"]).get("/restaurants", query="zed egg").json()
+    assert "the user's allergies." in allergic["message"]
     assert "Prawn" in result["message"] and "contains shellfish" in result["message"]  # the reason, so no assistant has to guess it
+
+
+def test_unknown_cuisine_says_which_ones_exist(new_user):
+    result = new_user(city="Chennai").get("/restaurants", query="biryani", cuisine="Indian").json()
+    assert result["restaurants"] == [] and "Search again without a cuisine" in result["message"] and "South Indian" in result["message"]
 
 
 def test_eta_is_prep_plus_travel():
