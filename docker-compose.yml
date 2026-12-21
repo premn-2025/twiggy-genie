@@ -1,0 +1,9 @@
+# Local Postgres for development and tests. Production uses Neon.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: twiggy
+      POSTGRES_PASSWORD: twiggy
+      POSTGRES_DB: twiggy
+    ports: ["5433:5432"]
