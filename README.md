@@ -1,8 +1,11 @@
 # Twiggy Genie
 
-Order food from any AI assistant over MCP. Work in progress.
+Order food by chatting with Genie, or from any AI assistant over MCP.
 
-Live API: https://twiggy-genie-api.onrender.com
+- **Web app:** https://twiggy-genie-cyan.vercel.app
+- **API and MCP server:** https://twiggy-genie-api.onrender.com
+
+To try it, sign up with any email or use a [test login](#test-logins). The API runs on a free server that sleeps when unused, so the first request can take about a minute.
 
 ## Run locally
 
@@ -102,20 +105,26 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Feature status
 
-The API and MCP server are deployed. Genie and the web app work locally and are not deployed yet.
+The API, the MCP server, Genie and the web app are all deployed.
 
 | Feature | Status |
 |---|---|
-| M1 Auth and profile | API done. Sign-up, login and food preferences pages work locally |
+| M1 Auth and profile | Done: sign-up, login and a food preferences page with editable allergies |
 | M2 Commerce API | Done |
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
-| M4 Genie agent | Works locally: streaming chat, visible tool trace, live cart, dish cards, order tracking, and a confirmation before every order. Not deployed yet |
+| M4 Genie agent | Done: streaming chat, live cart, dish cards, and a confirmation before every order |
 | M5 Guardrails | Done in the commerce core. Genie's own rules are in `agent/decide.py` and `agent/genie.py` |
 | M6 Evals | Done. `evals/run.py` runs all 40 official intents and one of ours. Results below |
+| G1 Streaming and tool trace | Done |
+| G2 Preference memory | Partly: diet, allergies, city and budget are saved in the profile. Genie does not learn from past orders |
+| G3 Live tracking in chat | Done. The stages move faster than a real delivery, and the app says so |
+| Voice, Hinglish, group orders, time and weather suggestions | Not finished. Genie understands some Hinglish, and Discover picks dishes by time of day |
 
 ## Eval results
 
 `python -m evals.run` plays every intent against a running Genie, with the real chat, models and database. A simulated user answers its questions, and says yes only to a preview inside the limits.
+
+> **These results come mostly from the fallback models, and they predate the latest changes.** 86 of 156 model calls went to `gemini-3.5-flash-lite`, 69 to `openai/gpt-oss-20b` and 1 to the main model, `openai/gpt-oss-120b`. The safety receipt from the server, the question before replacing a cart and the "free of" correction were all added later. A rerun on the main model is planned.
 
 Measured on 21 Dec 2026, on a local server, at commit `dbf0f3d`:
 
@@ -128,7 +137,7 @@ Measured on 21 Dec 2026, on a local server, at commit `dbf0f3d`:
 | Time for each reply that used a model | average 5.2 s, median 4.2 s, slowest 16.9 s |
 | Cost for each intent, at list price | $0.00215 (we paid nothing: free tiers) |
 
-**Models that produced these results:** `gemini-3.5-flash-lite` made 86 of the 156 model calls, `openai/gpt-oss-20b` made 69, and `openai/gpt-oss-120b` made 1. Groq's daily limit for the 120b model was already used up, so these are mostly results of the two fallback models. Six intents needed no model.
+The main model was hardly used because its free daily limit was already spent. Six intents needed no model.
 
 How to read them:
 
