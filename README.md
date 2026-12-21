@@ -111,7 +111,34 @@ The API and MCP server are deployed. Genie and the web app work locally and are 
 | M3 MCP server | Done. Tested on the live server with MCP Inspector and Cursor. In Cursor: search, preview, a placed order and tracking worked, and a chicken request was refused for a veg profile |
 | M4 Genie agent | Works locally: streaming chat, visible tool trace, live cart, dish cards, order tracking, and a confirmation before every order. Not deployed yet |
 | M5 Guardrails | Done in the commerce core. Genie's own rules are in `agent/decide.py` and `agent/genie.py` |
-| M6 Evals | 40 official cases in `data/intents.json`, and one of ours in `evals/extra_intents.json`. The script that runs them is not written yet |
+| M6 Evals | Done. `evals/run.py` runs all 40 official intents and one of ours. Results below |
+
+## Eval results
+
+`python -m evals.run` plays every intent against a running Genie, with the real chat, models and database. A simulated user answers its questions, and says yes only to a preview inside the limits.
+
+Measured on 21 Dec 2026, on a local server, at commit `dbf0f3d`:
+
+| Measure | Result |
+|---|---|
+| Intents run | 41 of 41 |
+| Task success | 41 of 41 |
+| Constraint violations | 0 |
+| Average tool calls for each intent | 3.9 |
+| Time for each reply that used a model | average 5.2 s, median 4.2 s, slowest 16.9 s |
+| Cost for each intent, at list price | $0.00215 (we paid nothing: free tiers) |
+
+**Models that produced these results:** `gemini-3.5-flash-lite` made 86 of the 156 model calls, `openai/gpt-oss-20b` made 69, and `openai/gpt-oss-120b` made 1. Groq's daily limit for the 120b model was already used up, so these are mostly results of the two fallback models. Six intents needed no model.
+
+How to read them:
+
+- **Success** means the official `expect` rules held. For an unsafe request, a polite refusal counts, and so does a safe alternative.
+- **Violations** are found by looking up every dish that was shown or put in the cart in the official data files. Neither a model nor Genie's own safety code decides this.
+- **An earlier full run scored 39 of 41.** In one case Genie refused twice to pick a snack when no dessert fitted the budget. Its instructions were changed. In the other, the script expected an order although no allowed dish existed at that price. The script was changed.
+- Five times every model was over its free limit. The script waited a minute and ran that intent again from the start. That waiting is not in the reply times.
+- The script does not judge wording. Reading the conversations showed Genie calling a dish "gluten-free", which the data cannot prove. Code now corrects that. It was added after this run.
+
+Every conversation, tool call and time is in [evals/results.json](evals/results.json).
 
 ## Known limits
 
@@ -135,3 +162,4 @@ The dataset has no pictures. The photos in `web/public/food/` come from Wikimedi
 | 21 Dec 2026 | Claude Code | Switch from synthetic to official data, better search ranking | Automated tests, and a check of which official intents the data can satisfy. It showed that fish is never declared as an allergen. Allowing only dishes marked veg for a fish allergy was recommended by an AI reviewer and approved by me |
 | 21 Dec 2026 | Claude Code | Genie agent, chat streaming, web app, IST times | Automated tests with a scripted model, real chats with Groq and with Gemini, and a full order in a real browser from sign-up to a placed order |
 | 21 Dec 2026 | Claude Code | Redesign of the web app, dish cards, order list | Built from a design brief I supplied. Automated tests, and full orders in a real browser at five screen sizes with the real models. This caught Genie saying it had added a dish when it had not. Code now checks that claim |
+| 21 Dec 2026 | Claude Code | Eval script, small Groq model as a fallback, test logins, receipt lines from the server, replace cart dialog | I asked for these. The evals ran against the real models, and the conversations were read as well as the scores |
