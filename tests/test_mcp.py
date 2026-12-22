@@ -1,6 +1,7 @@
 """The MCP server, tested over real HTTP with the official MCP client."""
 
 import anyio
+import jsonschema
 import httpx
 import httpx2
 import pytest
@@ -104,3 +105,38 @@ def test_bad_tokens_and_origins_are_refused(url, new_user):
     assert httpx.post(url, json=body, headers=good).status_code == 200
     assert httpx.post(url, json=body, headers=good | {"Origin": "https://evil.example"}).status_code == 403
     assert httpx.post(url, json=body, headers=good | {"Host": "twiggy-genie-api.onrender.com"}).status_code == 200
+
+
+# The two tool calls gpt-oss-120b made for intent 15, "chicken biryani for two", which Groq refused on 22 Dec 2026 with
+# tool_use_failed: "/max_spice: expected integer, but got null". Groq checks each call against the schema we send.
+REFUSED_CALLS = [
+    {"query": "chicken biryani", "max_price": None, "max_eta_min": None, "max_spice": None, "veg": False},
+    {"query": "chicken biryani", "max_price": None, "max_eta_min": None, "max_spice": None, "min_rating": None, "veg": False,
+     "diet": None, "exclude_allergens": []},
+]
+
+
+def test_every_optional_argument_accepts_null(session, new_user):
+    """No model is called: the schemas are checked the way Groq checks a tool call."""
+    async def steps(tool):
+        for t in (await tool.client.list_tools()).tools:
+            for name in set(t.input_schema["properties"]) - set(t.input_schema.get("required", [])):
+                one = t.input_schema["properties"][name] | {"$defs": t.input_schema.get("$defs", {})}
+                jsonschema.validate(None, one)  # raises if null is refused
+    session(new_user(), steps)
+
+
+def test_intent_15_calls_now_work(session, new_user):
+    async def steps(tool):
+        schema = next(t for t in (await tool.client.list_tools()).tools if t.name == "search_restaurants").input_schema
+        for args in REFUSED_CALLS:
+            jsonschema.validate(args, schema)
+            found = await tool("search_restaurants", **args)
+            dishes = [d["name"] for r in found["restaurants"] for d in r["dishes"]]
+            assert dishes and all("Chicken" in name for name in dishes), dishes  # Delhi has no chicken biryani, so the closest
+        nulls = await tool("search_restaurants", query="chicken biryani", veg=None, exclude_allergens=None, min_spice=None, max_spice=None)
+        assert nulls == await tool("search_restaurants", query="chicken biryani")  # null means the default
+        assert "dishes" in await tool("get_menu", restaurant_id=nulls["restaurants"][0]["restaurant_id"], max_spice=None)
+        cart = await tool("add_to_cart", dish_id=nulls["restaurants"][0]["dishes"][0]["dish_id"], replace_cart=None)
+        assert len(cart["items"]) == 1
+    session(new_user(city="Delhi"), steps)

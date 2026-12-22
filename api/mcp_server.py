@@ -68,38 +68,46 @@ READ = ToolAnnotations(read_only_hint=True)
 CHANGE = ToolAnnotations(read_only_hint=False, destructive_hint=False)
 IMPORTANT = ToolAnnotations(read_only_hint=False, destructive_hint=True)  # clients should ask the user first
 
+# Every optional argument also accepts null, meaning "use the default". gpt-oss sends null for arguments it does not use,
+# and Groq refuses a tool call that does not match the schema, so "max_spice": null used to fail the whole reply.
+
+
+def default(value, fallback):
+    return fallback if value is None else value
+
 
 @mcp.tool(annotations=CHANGE)
 def search_restaurants(
-    query: Annotated[str, Field(max_length=200, description="Dish, cuisine or restaurant words, such as 'biryani' or 'spicy'")] = "",
+    query: Annotated[str | None, Field(max_length=200, description="Dish, cuisine or restaurant words, such as 'biryani' or 'spicy'")] = "",
     cuisine: Annotated[str | None, Field(description="Exact cuisine, such as 'South Indian' or 'Chinese'. Leave empty unless the user names one.")] = None,
-    veg: Annotated[bool, Field(description="Show only veg dishes in this search. For a one-time wish like 'a veg biryani today'. Not saved.")] = False,
+    veg: Annotated[bool | None, Field(description="Show only veg dishes in this search. For a one-time wish like 'a veg biryani today'. Not saved.")] = False,
     diet: Annotated[Diet | None, Field(description="What the user eats, only if they say it about themselves, like 'I'm vegetarian'. "
                                        "Saved for the whole order and can only get stricter.")] = None,
-    exclude_allergens: Annotated[Allergens, Field(description="The user's allergies, such as ['peanut']. Saved for the whole order. "
+    exclude_allergens: Annotated[Allergens | None, Field(description="The user's allergies, such as ['peanut']. Saved for the whole order. "
                                                   "Only real allergies: a word we have no data for blocks ordering, so never put dislikes like 'onion' here.")] = [],
     max_price: Annotated[float | None, Field(ge=0, description="Highest price of one dish, in rupees")] = None,
     max_eta_min: Annotated[int | None, Field(ge=1, description="Longest delivery time in minutes. Saved, and checked again when ordering.")] = None,
     min_rating: Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating")] = None,
-    min_spice: Annotated[int, Field(ge=0, le=5, description="0 mild to 5 very hot. Spicy means 3 or more.")] = 0,
-    max_spice: Annotated[int, Field(ge=0, le=5, description="Lower this for something less spicy")] = 5,
+    min_spice: Annotated[int | None, Field(ge=0, le=5, description="0 mild to 5 very hot. Spicy means 3 or more.")] = 0,
+    max_spice: Annotated[int | None, Field(ge=0, le=5, description="Lower this for something less spicy")] = 5,
 ) -> SearchOut:
     """Find up to 5 restaurants in the user's city, each with up to 3 matching dishes.
 
     The user's saved diet and allergies always apply.
     """
-    return call(commerce.search_restaurants, query=query, cuisine=cuisine, veg=veg, diet=diet, exclude_allergens=exclude_allergens,
-                max_price=max_price, max_eta_min=max_eta_min, min_rating=min_rating, min_spice=min_spice, max_spice=max_spice)
+    return call(commerce.search_restaurants, query=default(query, ""), cuisine=cuisine, veg=default(veg, False), diet=diet,
+                exclude_allergens=default(exclude_allergens, []), max_price=max_price, max_eta_min=max_eta_min, min_rating=min_rating,
+                min_spice=default(min_spice, 0), max_spice=default(max_spice, 5))
 
 
 @mcp.tool(annotations=READ)
 def get_menu(
     restaurant_id: str,
     max_price: Annotated[float | None, Field(ge=0, description="Highest price of one dish, in rupees")] = None,
-    max_spice: Annotated[int, Field(ge=0, le=5, description="0 mild to 5 very hot")] = 5,
+    max_spice: Annotated[int | None, Field(ge=0, le=5, description="0 mild to 5 very hot")] = 5,
 ) -> MenuOut:
     """List the dishes this user can safely order from one restaurant."""
-    return call(commerce.get_menu, restaurant_id, max_price=max_price, max_spice=max_spice)
+    return call(commerce.get_menu, restaurant_id, max_price=max_price, max_spice=default(max_spice, 5))
 
 
 @mcp.tool(annotations=CHANGE)
@@ -108,10 +116,10 @@ def add_to_cart(
     quantity: Annotated[int | None, Field(ge=0, le=commerce.MAX_QUANTITY, description="The total wanted, not an amount to add. "
                                           "0 removes the dish. Default 1, or the old quantity in a swap.")] = None,
     replace_dish_id: Annotated[str | None, Field(description="Swap: the dish in the cart to take out for this one")] = None,
-    replace_cart: Annotated[bool, Field(description="Empty the cart first. Needed to change restaurant; ask the user first.")] = False,
+    replace_cart: Annotated[bool | None, Field(description="Empty the cart first. Needed to change restaurant; ask the user first.")] = False,
 ) -> CartOut:
     """Add a dish, change its quantity, remove it, or swap it for another. A refused change leaves the cart as it was."""
-    return call(commerce.add_to_cart, dish_id, quantity=quantity, replace_cart=replace_cart, replace_dish_id=replace_dish_id)
+    return call(commerce.add_to_cart, dish_id, quantity=quantity, replace_cart=default(replace_cart, False), replace_dish_id=replace_dish_id)
 
 
 @mcp.tool(annotations=READ)
