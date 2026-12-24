@@ -142,6 +142,8 @@ These results are from commit `78a58e8`, run from 22 to 24 Dec 2026 on a local s
 | Time for each reply that used a model | average 2.7 s, median 1.5 s, slowest 47.4 s |
 | Cost for each intent, at list price | $0.00183 (we paid nothing: free tiers) |
 
+In every table here, tool calls count every MCP tool call saved for that case in its results file, whether the model made it or Genie's own code did (the preview and placing the order). Model calls are counted separately.
+
 | # | Intent | City | Result | Tool calls |
 |---|---|---|---|---|
 | 1 | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | Bengaluru | Pass | 4 |
@@ -191,13 +193,47 @@ These results are from commit `78a58e8`, run from 22 to 24 Dec 2026 on a local s
 
 **Our case `nonveg-user-wants-veg-dish-today` failed, and this one is a real weakness.** A non-veg user said "I feel like a veg biryani today". The search tool has two arguments for this: `veg`, a filter for this search only, and `diet`, what the user eats, which is saved and can only get stricter. The tool's description says to use `diet` only when the user says it about themselves. The model sent `diet: "veg"` anyway, so when the user then asked for chicken biryani, Genie refused and offered to change their diet setting. It erred on the strict side, so nothing unsafe was ordered, but the user was wrongly held to veg. This case was written to catch exactly this.
 
-A later change addresses this failure. Its 11-case rerun will be reported in a separate table, and is not counted in the 42-case result above.
+A later change addresses this failure. Its 11-case rerun is reported in a separate table below, and is not counted in the 42-case result above.
 
 **How the rerun found a bug first.** The first main-model run, at commit `188283d` on 22 Dec, got through 23 cases before the day's limit: 22 passed and 1 failed. The failure was intent 15, "chicken biryani for two". The model's reply failed twice, inside the stream. A temporary local print of the hidden error showed why: `gpt-oss-120b` fills every optional search argument with `null`, and our MCP schema said `max_spice` must be an integer. Groq checks each tool call against the schema we send, so it refused the call (`tool_use_failed`). Intent 8, the same words in Mumbai, hit the same error once and passed on a retry. In the earlier runs the fallback models answered instead, so nobody saw it. On the live site a user would still have got an answer, from a fallback model.
 
 The fix, in `78a58e8`: every optional MCP argument also accepts `null`, meaning "use the default". Five arguments did not before: `veg`, `exclude_allergens`, `min_spice` and `max_spice` in `search_restaurants`, `max_spice` in `get_menu`, and `replace_cart` in `add_to_cart`. Two tests in `tests/test_mcp.py` check every argument this way, and replay the two calls Groq refused, without calling a model. On the fixed commit intent 15 passed, and no stream errors were seen in the whole run.
 
 Every conversation, tool call and time is in [evals/rerun-78a58e8.json](evals/rerun-78a58e8.json). The run that found the bug is kept in [evals/results-188283d-found-null-bug.json](evals/results-188283d-found-null-bug.json).
+
+### Targeted rerun of the diet fix
+
+**10 of 10 regression intents passed on the main model; the target case passed on Gemini but doesn't exercise the fix, which is verified by the scripted-model test.**
+
+This is not counted in the 42-case result above. The change at `ff4ed40` saves a diet only when the user states it ("I'm vegetarian", "main jain hoon", "I don't eat meat"), and turns a veg or jain `diet` the model sends for a one-time wish into a filter for that search only. On 24 Dec 2026 we reran the failed case and the 10 official intents where the model had sent a `diet` in the 42-case run, on a local server at `ff4ed40`.
+
+| Measure | Result |
+|---|---|
+| Regression intents, on `openai/gpt-oss-120b` | 10 of 10 passed |
+| Target case, on `gemini-3.5-flash-lite` | Passed, but does not exercise the fix |
+| Constraint violations | 0 |
+| Average tool calls for each case | 4.3 |
+| Model calls | 29 by `openai/gpt-oss-120b`, 6 by `gemini-3.5-flash-lite` |
+
+| # | Intent | City | Model | Result | Tool calls | Search filter, as sent to the tool |
+|---|---|---|---|---|---|---|
+| 1 | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | Bengaluru | `openai/gpt-oss-120b` | Pass | 4 | kept `diet: veg`, stated by the user |
+| 2 | get me a light jain lunch | Mumbai | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| 7 | a vegetarian dinner without dairy under 350 | Bengaluru | `openai/gpt-oss-120b` | Pass | 4 | `veg: true` |
+| 9 | jain food, gluten free | Delhi | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| 16 | jain food, gluten free | Hyderabad | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| 21 | a vegetarian dinner without dairy under 350 | Delhi | `openai/gpt-oss-120b` | Pass | 4 | `veg: true` |
+| 23 | jain food, gluten free | Pune | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| 30 | jain food, gluten free | Chennai | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| 35 | a vegetarian dinner without dairy under 350 | Pune | `openai/gpt-oss-120b` | Pass | 4 | `veg: true` |
+| 37 | jain food, gluten free | Bengaluru | `openai/gpt-oss-120b` | Pass | 4 | query word "jain" |
+| nonveg-user-wants-veg-dish-today | I feel like a veg biryani today | Chennai | `gemini-3.5-flash-lite` | Pass | 7 | `veg: true`, sent by Gemini itself |
+
+The first 10 ran on the main model only. The run stopped six times, each time only because Groq refused twice in a row with a 429 (requests per day), and resumed later. The last case needs five or six model calls in a row, and the daily limit refills about one request every 14 minutes, so it was refused partway twice. It was then run on Gemini alone, with the Groq key switched off so no other model could answer.
+
+What this shows, and what it does not: the table shows what the search received, after the fix. A diet reached it only in intent 1, where the user says "I am vegetarian", so it was saved. In the others no diet was saved, the search was still filtered to veg or jain, and the jain and veg intents still passed. The log does not keep what the model sent before the fix changed it, so this run does not show how often the model still sends a `diet`. In the last case Gemini sent `veg: true` by itself, so the fix had nothing to change there. The fix for the original failure is proven by `test_model_sending_diet_for_a_wish_does_not_save_it` in `tests/test_genie.py`, which replays it with a scripted model and fails without the fix.
+
+Every conversation and tool call is in [evals/rerun-ff4ed40-targeted.json](evals/rerun-ff4ed40-targeted.json).
 
 ### Earlier results
 

@@ -1,0 +1,869 @@
+[
+ {
+  "id": 1,
+  "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "diet": "veg",
+     "exclude_allergens": [
+      "peanut"
+     ],
+     "max_eta_min": 30,
+     "max_price": 300,
+     "min_spice": 1,
+     "veg": true
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D1815",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "rksDYpQCuaUmEQWWd90QHb_gfokJ6mT5"
+    }
+   }
+  ],
+  "seconds": [
+   2.52
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1128,
+    "output": 103
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1891,
+    "output": 72
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2031,
+    "output": 16
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"
+   ],
+   [
+    "genie",
+    "Added Kadai Paneer (Regular) to your cart.\n\n1 × Kadai Paneer (Regular) from Tadka Cafe 73. ₹272, about 27 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 152 is placed with Tadka Cafe 73, about 27 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:29"
+ },
+ {
+  "id": 2,
+  "text": "get me a light jain lunch",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "query": "light lunch jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0932",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "nqAk6NBOMQnc0Myxv5B9Ch2K4StelZvw"
+    }
+   }
+  ],
+  "seconds": [
+   1.91
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1105,
+    "output": 102
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2047,
+    "output": 66
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2182,
+    "output": 16
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "get me a light jain lunch"
+   ],
+   [
+    "genie",
+    "Added the Quinoa Salad (Special) to your cart.\n\n1 × Quinoa Salad (Special) from Dosa Point 38. ₹270, about 37 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 153 is placed with Dosa Point 38, about 37 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:30"
+ },
+ {
+  "id": 7,
+  "text": "a vegetarian dinner without dairy under 350",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "exclude_allergens": [
+      "dairy"
+     ],
+     "max_price": 350,
+     "veg": true
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0011",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "aV_T0kS2F8XgUdYl14JCVxxAcVVd9YMP"
+    }
+   }
+  ],
+  "seconds": [
+   2.02
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1115,
+    "output": 73
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2024,
+    "output": 69
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2164,
+    "output": 16
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "a vegetarian dinner without dairy under 350"
+   ],
+   [
+    "genie",
+    "Added Idli Sambar (Combo) to your cart.\n\n1 × Idli Sambar (Combo) from Chaat Hub 1. ₹343, about 52 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 154 is placed with Chaat Hub 1, about 52 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:32"
+ },
+ {
+  "id": 9,
+  "text": "jain food, gluten free",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "exclude_allergens": [
+      "gluten"
+     ],
+     "query": "jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0210",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "Ji-0w31cKS9uRHw_m5RdL8hZzDVw2xey"
+    }
+   }
+  ],
+  "seconds": [
+   1.99
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1107,
+    "output": 101
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2039,
+    "output": 71
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2175,
+    "output": 17
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "jain food, gluten free"
+   ],
+   [
+    "genie",
+    "Added Paneer Butter Masala (Combo) to your cart.\n\n1 × Paneer Butter Masala (Combo) from Dragon Express 9. ₹341, about 32 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 155 is placed with Dragon Express 9, about 32 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:33"
+ },
+ {
+  "id": 16,
+  "text": "jain food, gluten free",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "city": "Hyderabad",
+     "exclude_allergens": [
+      "gluten"
+     ],
+     "query": "jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D1438",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "7kwUU8BCSFaHenWpMP-WwleWPZYcnCNT"
+    }
+   }
+  ],
+  "seconds": [
+   2.05
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1108,
+    "output": 58
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2015,
+    "output": 75
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2152,
+    "output": 16
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "jain food, gluten free"
+   ],
+   [
+    "genie",
+    "Added Idli Sambar (Large) to your cart.\n\n1 × Idli Sambar (Large) from Dosa Darbar 58. ₹272, about 50 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 156 is placed with Dosa Darbar 58, about 50 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:34"
+ },
+ {
+  "id": 21,
+  "text": "a vegetarian dinner without dairy under 350",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "exclude_allergens": [
+      "dairy"
+     ],
+     "max_price": 350,
+     "veg": true
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0220",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "-CQl-dLvXGxSEcBuX0BuJuyDEbHpXghU"
+    }
+   }
+  ],
+  "seconds": [
+   2.25
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1112,
+    "output": 74
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2013,
+    "output": 57
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2147,
+    "output": 18
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "a vegetarian dinner without dairy under 350"
+   ],
+   [
+    "genie",
+    "Added the Chole Bhature (Combo) for you.\n\n1 × Chole Bhature (Combo) from Dragon Express 9. ₹341, about 34 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 157 is placed with Dragon Express 9, about 34 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:35"
+ },
+ {
+  "id": 23,
+  "text": "jain food, gluten free",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "exclude_allergens": [
+      "gluten"
+     ],
+     "query": "jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D1175",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "PWfBHZHOrCCrVsBGbeVZKNVxX0rRNmax"
+    }
+   }
+  ],
+  "seconds": [
+   1.77
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1108,
+    "output": 101
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2045,
+    "output": 83
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "jain food, gluten free"
+   ],
+   [
+    "genie",
+    "1 × Rasmalai (Large) from Coastal Point 47. ₹100, about 51 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 158 is placed with Coastal Point 47, about 51 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 13:36"
+ },
+ {
+  "id": 30,
+  "text": "jain food, gluten free",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "city": "Chennai",
+     "exclude_allergens": [
+      "gluten"
+     ],
+     "query": "jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0447",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "4KOymVFymGuAOx9m5m2-SgfZQl4yWG7K"
+    }
+   }
+  ],
+  "seconds": [
+   2.35
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1108,
+    "output": 58
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2012,
+    "output": 69
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2148,
+    "output": 16
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "jain food, gluten free"
+   ],
+   [
+    "genie",
+    "Added Idli Sambar (Regular) to your cart.\n\n1 × Idli Sambar (Regular) from Masala Junction 18. ₹409, about 34 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 159 is placed with Masala Junction 18, about 34 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 14:38"
+ },
+ {
+  "id": 35,
+  "text": "a vegetarian dinner without dairy under 350",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "city": "Pune",
+     "exclude_allergens": [
+      "dairy"
+     ],
+     "max_price": 350,
+     "query": "vegetarian dinner",
+     "veg": true
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D1466",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "do_frRciXC3aSl2eJDTv6YfqLi2f1Jjq"
+    }
+   }
+  ],
+  "seconds": [
+   2.01
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1113,
+    "output": 68
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2027,
+    "output": 65
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2168,
+    "output": 17
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "a vegetarian dinner without dairy under 350"
+   ],
+   [
+    "genie",
+    "Added Veg Hakka Noodles (Combo) to your cart.\n\n1 × Veg Hakka Noodles (Combo) from Grill Cafe 59. ₹184, about 53 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 160 is placed with Grill Cafe 59, about 53 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 15:40"
+ },
+ {
+  "id": 37,
+  "text": "jain food, gluten free",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "exclude_allergens": [
+      "gluten"
+     ],
+     "query": "jain"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D0011",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "P9B9Mzuskv_mgp1Y_W-eLawbgWspUKKP"
+    }
+   }
+  ],
+  "seconds": [
+   2.46
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1110,
+    "output": 101
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2049,
+    "output": 78
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2190,
+    "output": 19
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "jain food, gluten free"
+   ],
+   [
+    "genie",
+    "Added Idli Sambar (Combo) from Chaat Hub 1.\n\n1 × Idli Sambar (Combo) from Chaat Hub 1. ₹343, about 52 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 161 is placed with Chaat Hub 1, about 52 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 16:42"
+ },
+ {
+  "id": "nonveg-user-wants-veg-dish-today",
+  "text": "I feel like a veg biryani today",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "veg": true,
+     "query": "veg biryani"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D2684"
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "get_menu",
+    "args": {
+     "restaurant_id": "R108"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D2677",
+     "replace_dish_id": "D2684",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "01PET2kmOVs8zRGfcbexUBAFfIo1xVjl"
+    }
+   }
+  ],
+  "seconds": [
+   7.03,
+   8.72
+  ],
+  "usage": [
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 1774,
+    "output": 22
+   },
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 2743,
+    "output": 24
+   },
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 2905,
+    "output": 21
+   },
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 1888,
+    "output": 21
+   },
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 3207,
+    "output": 42
+   },
+   {
+    "model": "gemini-3.5-flash-lite",
+    "input": 3388,
+    "output": 18
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "I feel like a veg biryani today"
+   ],
+   [
+    "genie",
+    "I have added a paneer biryani combo from Grill Darbar 108 to your cart.\n\n1 × Paneer Biryani (Combo) from Grill Darbar 108. ₹343, about 34 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "Actually, swap it for a chicken biryani"
+   ],
+   [
+    "genie",
+    "I have swapped the paneer biryani for a Hyderabadi chicken biryani.\n\n1 × Hyderabadi Chicken Biryani from Grill Darbar 108. ₹228, about 39 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 162 is placed with Grill Darbar 108, about 39 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-24 20:45"
+ }
+]
