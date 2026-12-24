@@ -83,6 +83,11 @@ def test_limits_in_a_message(text, expected):
     ("pure veg biryani please", None, []), ("a vegan dish", None, []), ("show me jain food", None, []), ("I feel like a veg biryani today", None, []),
     ("main veg biryani khana chahta hoon", None, []), ("veg thali", None, []), ("do you have vegan options?", None, []), ("वेज बिरयानी", None, []),
     ("I don't eat much, something small", None, []), ("is it veg?", None, []),
+    # Negations and the past are not a diet.
+    ("I'm not vegetarian", None, []), ("I'm not vegan", None, []), ("I am not jain", None, []), ("main veg nahi hoon", None, []),
+    ("main jain nahi hoon", None, []), ("I used to be vegetarian", None, []), ("I'm not a vegetarian", None, []), ("we are not vegan", None, []),
+    ("main vegetarian nahi hoon", None, []), ("मैं वेज नहीं हूँ", None, []), ("मैं जैन नहीं हूँ", None, []), ("I was vegetarian", None, []),
+    ("I used to be jain, now I eat everything", None, []), ("I'm not vegan, but I am vegetarian", "veg", []),
 ])
 def test_diet_statements(text, diet, allergens):
     limits = read_limits(text)
