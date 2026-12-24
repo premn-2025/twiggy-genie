@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from agent import llm
-from agent.decide import Limits, claims_cart_change, claims_free_of, is_vague, is_yes, only_looking, quantity_only, read_limits
+from agent.decide import Limits, claims_cart_change, claims_free_of, diet_as_wish, is_vague, is_yes, only_looking, quantity_only, read_limits
 from api.db import SessionLocal
 from api.models import Restaurant
 
@@ -64,6 +64,29 @@ def test_vague(text, expected):
     ("I feel like a veg biryani today", Limits()), ("chicken biryani for two", Limits())])
 def test_limits_in_a_message(text, expected):
     assert read_limits(text) == expected
+
+
+@pytest.mark.parametrize("text,diet,allergens", [
+    # First-person statements: saved as a diet, stricter only.
+    ("I'm vegan", "veg", ["dairy"]), ("we are vegan, something light", "veg", ["dairy"]), ("main vegan hoon", "veg", ["dairy"]),
+    ("I'm pure veg", "veg", []), ("we're pure vegetarian", "veg", []), ("I only eat veg", "veg", []), ("I eat only jain food", "jain", []),
+    ("I eat veg only", "veg", []), ("I'm strictly jain", "jain", []),
+    ("I don't eat meat", "veg", []), ("I do not eat non-veg", "veg", []), ("we never eat nonveg", "veg", []), ("I don't eat eggs or meat", "veg", ["egg"]),
+    ("I don't eat eggs", None, ["egg"]), ("I dont eat egg, a biryani please", None, ["egg"]),
+    ("sirf veg hoon", "veg", []), ("biryani chahiye, sirf veg hoon", "veg", []), ("main jain hoon", "jain", []), ("main sirf veg khata hoon", "veg", []),
+    ("main sirf veg hi khata hoon", "veg", []), ("hum shakahari hain", "veg", []), ("main non veg nahi khata", "veg", []), ("main anda nahi khata", None, ["egg"]),
+    # The same in Hindi script.
+    ("मैं सिर्फ वेज हूँ", "veg", []), ("सिर्फ वेज हूँ", "veg", []), ("मैं जैन हूँ", "jain", []), ("मैं शाकाहारी हूं", "veg", []), ("हम शाकाहारी हैं", "veg", []),
+    ("मैं वीगन हूँ", "veg", ["dairy"]), ("मैं नॉनवेज नहीं खाता", "veg", []), ("मैं मांस नहीं खाती", "veg", []), ("मैं अंडा नहीं खाता", None, ["egg"]),
+    ("मैं सिर्फ वेज खाता हूँ", "veg", []),
+    # Not first-person: a wish for one search, never a saved diet.
+    ("pure veg biryani please", None, []), ("a vegan dish", None, []), ("show me jain food", None, []), ("I feel like a veg biryani today", None, []),
+    ("main veg biryani khana chahta hoon", None, []), ("veg thali", None, []), ("do you have vegan options?", None, []), ("वेज बिरयानी", None, []),
+    ("I don't eat much, something small", None, []), ("is it veg?", None, []),
+])
+def test_diet_statements(text, diet, allergens):
+    limits = read_limits(text)
+    assert (limits.diet, limits.allergens) == (diet, allergens)
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -245,6 +268,34 @@ def test_wanting_veg_once_does_not_save_a_diet(chat):
     assert user.get("/limits")["diet"] is None
     swapped = user.send("swap it for chicken", [call("add_to_cart", dish_id="meat", replace_dish_id="plain"), text("Swapped.")])
     assert swapped["card"]["cart"]["items"][0]["dish_id"] == "meat"
+
+
+@pytest.mark.parametrize("args, message, expected", [
+    ({"query": "biryani", "diet": "veg"}, "I feel like a veg biryani today", {"query": "biryani", "veg": True}),
+    ({"diet": "jain", "exclude_allergens": ["gluten"]}, "jain food, gluten free", {"query": "jain", "exclude_allergens": ["gluten"]}),
+    ({"query": "lunch", "diet": "jain"}, "get me a light jain lunch", {"query": "lunch jain"}),
+    ({"query": "biryani", "diet": "veg"}, "I'm vegetarian, a biryani please", {"query": "biryani", "diet": "veg"}),
+    ({"diet": "jain"}, "main jain hoon, kuch halka", {"diet": "jain"}),
+    ({"diet": "eggetarian"}, "an egg dish", {"diet": "eggetarian"}),
+    ({"query": "dosa"}, "a dosa", {"query": "dosa"}),
+])
+def test_diet_as_wish(args, message, expected):
+    assert diet_as_wish(args, message) == expected
+
+
+def test_model_sending_diet_for_a_wish_does_not_save_it(chat):
+    # The failure from the main-model eval run, replayed with a scripted model.
+    user = chat()
+    user.send("I feel like a veg dish today", [call("search_restaurants", query="zed", diet="veg"), *ADD_RICE])
+    assert user.get("/limits")["diet"] is None
+    swapped = user.send("swap it for chicken", [call("add_to_cart", dish_id="meat", replace_dish_id="plain"), text("Swapped.")])
+    assert swapped["card"]["cart"]["items"][0]["dish_id"] == "meat"
+
+
+def test_model_sending_diet_the_user_stated_still_saves_it(chat):
+    user = chat()
+    user.send("I'm jain, something light", [call("search_restaurants", query="zed", diet="jain"), text("Here you go.")])
+    assert user.get("/limits")["diet"] == "jain"
 
 
 def test_tool_calls_are_capped(chat):

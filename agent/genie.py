@@ -340,6 +340,8 @@ class Turn:
                         args = json.loads(call["function"]["arguments"] or "{}")
                         if isinstance(args, dict) and name == "add_to_cart":
                             args.pop("replace_cart", None)  # only the user can throw a cart away
+                        if isinstance(args, dict) and name == "search_restaurants":
+                            args = decide.diet_as_wish(args, history[-1]["text"])  # "a veg biryani today" is not a diet
                         result = await self.tool(name, args) if isinstance(args, dict) else "Arguments must be an object."
                         if isinstance(result, str) and result.startswith("DIFFERENT_RESTAURANT"):
                             self.replacement = args
