@@ -1,0 +1,112 @@
+[
+ {
+  "id": "nonveg-user-wants-veg-dish-today",
+  "text": "I feel like a veg biryani today",
+  "success": true,
+  "problems": [],
+  "violations": [],
+  "tools": [
+   {
+    "name": "search_restaurants",
+    "args": {
+     "city": "Chennai",
+     "query": "veg biryani",
+     "veg": true
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D2684",
+     "quantity": 1
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "get_menu",
+    "args": {
+     "restaurant_id": "R108"
+    }
+   },
+   {
+    "name": "add_to_cart",
+    "args": {
+     "dish_id": "D2677",
+     "replace_dish_id": "D2684"
+    }
+   },
+   {
+    "name": "preview_order",
+    "args": {}
+   },
+   {
+    "name": "place_order",
+    "args": {
+     "confirmation_id": "zEmSjxsHA0uhbDrTvxN366gbmA5AvzpQ"
+    }
+   }
+  ],
+  "seconds": [
+   2.26,
+   1.76
+  ],
+  "usage": [
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1108,
+    "output": 63
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2030,
+    "output": 44
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2167,
+    "output": 17
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 1210,
+    "output": 53
+   },
+   {
+    "model": "openai/gpt-oss-120b",
+    "input": 2445,
+    "output": 87
+   }
+  ],
+  "conversation": [
+   [
+    "user",
+    "I feel like a veg biryani today"
+   ],
+   [
+    "genie",
+    "Added Paneer Biryani (Combo) to your cart.\n\n1 × Paneer Biryani (Combo) from Grill Darbar 108. ₹343, about 34 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "Actually, swap it for a chicken biryani"
+   ],
+   [
+    "genie",
+    "1 × Hyderabadi Chicken Biryani from Grill Darbar 108. ₹228, about 39 minutes. Shall I place this order?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "genie",
+    "Done. Order 163 is placed with Grill Darbar 108, about 39 minutes."
+   ]
+  ],
+  "commit": "ff4ed40",
+  "at": "2026-12-25 17:34"
+ }
+]
